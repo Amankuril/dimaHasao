@@ -23,6 +23,7 @@ import {
   getFestivalBookingSummary,
   cancelBookingAsAdmin,
   verifyPass,
+  lookupPass,
 } from '../controllers/bookingController.js';
 import {
   createPaymentOrder,
@@ -46,6 +47,7 @@ admin.use(authMiddleware, requireAdmin, loadAdmin, enforceAdminFeatureAccess('to
 admin.get('/', getAdminFestivals);
 admin.post('/', createFestival);
 admin.get('/bookings', getAdminBookings);
+admin.post('/bookings/lookup', lookupPass);
 admin.post('/bookings/verify', verifyPass);
 admin.post('/bookings/:id/cancel', cancelBookingAsAdmin);
 // Before '/:id' so "bookings" is never read as part of a festival id path.

@@ -7,10 +7,11 @@
  * `soldTickets` is never editable here, only ever moved by a paid booking.
  */
 import React, { useCallback, useEffect, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, Clock, Loader2, Plus, QrCode, Save, Sparkles, Ticket, Trash2, X } from 'lucide-react-native';
+import { CalendarDays, ChevronLeft, ChevronRight, Clock, Loader2, Minus, Plus, QrCode, Save, ScanQrCode, Sparkles, Ticket, Trash2, X } from 'lucide-react-native';
 import { toast } from '../../../../lib/notify';
 import festivalService from '../../../services/festivalService';
 import FestivalDetail from './FestivalDetail';
+import GateScanner from '../components/GateScanner';
 import { StepIndicator } from '../components/ui';
 import {
   AdminPage,
@@ -142,6 +143,9 @@ const Festivals = () => {
   const [scan, setScan] = useState('');
   const [scanResult, setScanResult] = useState(null);
   const [scanning, setScanning] = useState(false);
+  // A typed group pass waiting on "how many": { booking, count }.
+  const [typedGroup, setTypedGroup] = useState(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const load = useCallback(async () => {
     try {
       setLoading(true);
@@ -275,23 +279,38 @@ const Festivals = () => {
       setBusyId(null);
     }
   };
-  const verifyPass = async (event) => {
-    event.preventDefault();
-    if (!scan.trim()) return;
+  const admitTyped = async (code, count) => {
     try {
       setScanning(true);
-      const result = await festivalService.verifyFestivalPass(scan.trim().toUpperCase());
-      setScanResult({
-        ok: true,
-        ...result,
-      });
+      const result = await festivalService.verifyFestivalPass(code, count);
+      setScanResult({ ok: true, ...result });
       setScan('');
+      setTypedGroup(null);
     } catch (error) {
-      setScanResult({
-        ok: false,
-        message: error.message || 'Could not verify that pass',
-      });
+      setScanResult({ ok: false, message: error.message || 'Could not verify that pass' });
     } finally {
+      setScanning(false);
+    }
+  };
+  // Typed (or USB-scanner) codes go through the same lookup as the camera, so
+  // a group pass asks how many rather than letting the whole group in at once.
+  const verifyPass = async (event) => {
+    event?.preventDefault?.();
+    const code = scan.trim().toUpperCase();
+    if (!code) return;
+    setScanResult(null);
+    setTypedGroup(null);
+    try {
+      setScanning(true);
+      const { booking } = await festivalService.lookupFestivalPass(code);
+      if ((booking?.remaining || 0) > 1) {
+        setTypedGroup({ booking, count: booking.remaining });
+        setScanning(false);
+        return;
+      }
+      await admitTyped(booking?.qrCode || code, 1);
+    } catch (error) {
+      setScanResult({ ok: false, message: error.message || 'Could not verify that pass' });
       setScanning(false);
     }
   };
@@ -585,11 +604,56 @@ const Festivals = () => {
               onChange={(e) => setScan(e.target.value)}
               placeholder="Scan or type a pass code, e.g. DH-PASS-…"
             />
-            <Button type="submit" disabled={scanning || !scan.trim()} className={BTN_PRIMARY}>
-              {scanning ? <UiIcon as={Loader2} size={16} className="text-white" /> : null}
-              <Span className={BTN_TEXT_PRIMARY}>Check in</Span>
+            <Button type="submit" disabled={scanning || !scan.trim()} className={BTN_SECONDARY}>
+              {scanning ? <UiIcon as={Loader2} size={16} className="text-slate-700" /> : null}
+              <Span className={BTN_TEXT_SECONDARY}>Check in</Span>
+            </Button>
+            <Button type="button" onClick={() => setScannerOpen(true)} className={BTN_PRIMARY} accessibilityLabel="Scan a pass with the camera">
+              <UiIcon as={ScanQrCode} size={16} className="text-white" />
+              <Span className={BTN_TEXT_PRIMARY}>Scan pass</Span>
             </Button>
           </Div>
+          {typedGroup && (
+            <Div className="mt-3 p-3 rounded-lg border border-blue-200 bg-blue-50 gap-2">
+              <Span className="text-sm font-semibold text-slate-900">Admit how many?</Span>
+              <Span className="text-sm text-slate-600">
+                {[typedGroup.booking.ticketCategoryName, typedGroup.booking.attendee?.name].filter(Boolean).join(' · ')} — {typedGroup.booking.remaining} of{' '}
+                {typedGroup.booking.ticketCount} still to come in
+              </Span>
+              <Div className="flex-row flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  disabled={typedGroup.count <= 1}
+                  onClick={() => setTypedGroup((g) => ({ ...g, count: Math.max(1, g.count - 1) }))}
+                  className="w-11 h-11 items-center justify-center rounded-lg border border-slate-300 bg-white"
+                  accessibilityLabel="One fewer"
+                >
+                  <UiIcon as={Minus} size={16} className="text-slate-700" />
+                </Button>
+                <Span className="text-lg font-semibold text-slate-900 w-10 text-center">{typedGroup.count}</Span>
+                <Button
+                  type="button"
+                  disabled={typedGroup.count >= typedGroup.booking.remaining}
+                  onClick={() => setTypedGroup((g) => ({ ...g, count: Math.min(g.booking.remaining, g.count + 1) }))}
+                  className="w-11 h-11 items-center justify-center rounded-lg border border-slate-300 bg-white"
+                  accessibilityLabel="One more"
+                >
+                  <UiIcon as={Plus} size={16} className="text-slate-700" />
+                </Button>
+                <Button
+                  type="button"
+                  disabled={scanning}
+                  onClick={() => admitTyped(typedGroup.booking.qrCode, typedGroup.count)}
+                  className={BTN_PRIMARY}
+                >
+                  <Span className={BTN_TEXT_PRIMARY}>Admit {typedGroup.count}</Span>
+                </Button>
+                <Button type="button" onClick={() => setTypedGroup(null)} className={BTN_SECONDARY}>
+                  <Span className={BTN_TEXT_SECONDARY}>Cancel</Span>
+                </Button>
+              </Div>
+            </Div>
+          )}
           {scanResult && (
             <Div
               className={`flex-row items-start gap-2 mt-3 p-3 rounded-lg border ${scanResult.valid ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}
@@ -605,6 +669,7 @@ const Festivals = () => {
           )}
         </Form>
       </Card>
+      <GateScanner visible={scannerOpen} onClose={() => setScannerOpen(false)} />
 
       {loading ? (
         <TableSkeleton rows={4} />

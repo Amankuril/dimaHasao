@@ -49,7 +49,11 @@ const festivalService = {
   getFestivalBookings: (params = {}) => request(festivalApi.get('/admin/bookings', { params })),
   /** One festival: seat status per category, plus every booking behind it. */
   getFestivalSummary: (id, params = {}) => request(festivalApi.get(`/admin/${id}/bookings`, { params })),
-  verifyFestivalPass: (qrCode) => request(festivalApi.post('/admin/bookings/verify', { qrCode })),
+  /** What a scanned pass is and how many can still come in. Changes nothing. */
+  lookupFestivalPass: (qrCode) => request(festivalApi.post('/admin/bookings/lookup', { qrCode })),
+  /** Let `count` in on a pass; every one still outstanding when it is left out. */
+  verifyFestivalPass: (qrCode, count) =>
+    request(festivalApi.post('/admin/bookings/verify', count ? { qrCode, count } : { qrCode })),
   /** Cancel a pass on the attendee's behalf; releases the seats it held. */
   cancelFestivalBooking: (id, reason) =>
     request(festivalApi.post(`/admin/bookings/${id}/cancel`, { reason })),

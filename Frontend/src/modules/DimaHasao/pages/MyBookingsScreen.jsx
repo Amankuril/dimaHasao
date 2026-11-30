@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams, useHostNavigate } from '../router';
 import { useBooking } from '../context/BookingContext';
 import { groupPasses } from '../services/festivalApi';
+import PassQrModal from '../components/booking/PassQrModal';
 import { Header } from '../components/layout/Header';
 import { PatternDivider } from '../components/layout/PatternDivider';
 import { motion } from 'framer-motion';
@@ -22,6 +23,7 @@ export const MyBookingsScreen = () => {
   });
   const navigate = useNavigate();
   const hostNavigate = useHostNavigate();
+  const [openPass, setOpenPass] = useState(null);
 
   /**
    * Open a ride from the bookings list.
@@ -435,7 +437,7 @@ export const MyBookingsScreen = () => {
                           </div>
                           <button
                             disabled={!pass.qrCode}
-                            onClick={() => showToast(`QR Pass ${pass.qrCode} ready for entry gate scan! 🎟️`)}
+                            onClick={() => setOpenPass({ ...pass, festivalName: group.festivalName, dates: group.dates })}
                             className="bg-[#06381e] disabled:opacity-40 disabled:cursor-not-allowed text-amber-300 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg hover:bg-emerald-900 transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs shrink-0"
                           >
                             <i className="fa-solid fa-qrcode text-[10px]"></i>
@@ -577,6 +579,7 @@ export const MyBookingsScreen = () => {
           </div>
         )}
       </main>
+      <PassQrModal pass={openPass} onClose={() => setOpenPass(null)} />
     </div>
   );
 };

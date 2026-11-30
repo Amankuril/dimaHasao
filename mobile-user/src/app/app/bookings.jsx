@@ -10,6 +10,7 @@ import { Header, PatternDivider } from '../../components/dh/Header';
 import { NAV_CLEARANCE } from '../../components/dh/AppBottomNav';
 import { GreenButton, Panel, StateBlock, dhs } from '../../components/dh/ui';
 import { useBooking } from '../../context/BookingContext';
+import { PassQrModal } from '../../components/dh/PassQr';
 import { groupPasses } from '../../api/dh/festivalApi';
 import { cancelHotelBooking } from '../../api/dh/hotelApi';
 import { cancelTourBooking } from '../../api/dh/toursApi';
@@ -80,6 +81,8 @@ export default function MyBookingsScreen() {
   const tabsRef = useRef(null);
   const tabX = useRef({});
   const [invoiceFor, setInvoiceFor] = useState('');
+  // The festival pass open full-screen for the gate, if any.
+  const [openPass, setOpenPass] = useState(null);
 
   const openInvoice = async (hb) => {
     if (invoiceFor) return;
@@ -305,9 +308,14 @@ export default function MyBookingsScreen() {
               <Text style={styles.passCode} numberOfLines={1}>
                 {pass.qrCode || (pass.status === 'Cancelled' ? 'No pass issued' : 'Awaiting payment')}
               </Text>
+              {pass.qrCode && pass.admittedCount > 0 && pass.admittedCount < pass.ticketCount ? (
+                <Text style={styles.passCode} numberOfLines={1}>
+                  {`${pass.admittedCount} of ${pass.ticketCount} let in`}
+                </Text>
+              ) : null}
             </View>
             {pass.qrCode ? (
-              <SmallButton icon="fa-solid fa-qrcode" title="QR" onPress={() => showToast(`QR pass ${pass.qrCode} is ready to scan at the entry gate`)} />
+              <SmallButton icon="fa-solid fa-qrcode" title="Show QR" onPress={() => setOpenPass(pass)} />
             ) : null}
           </View>
         ))}
@@ -453,6 +461,7 @@ export default function MyBookingsScreen() {
         contentContainerStyle={{ padding: space.lg, paddingBottom: NAV_CLEARANCE + insets.bottom + space.lg }}
         refreshControl={<RefreshControl refreshing={bookingsLoading} onRefresh={refreshAllBookings} colors={[color.primary]} tintColor={color.primary} />}
       />
+      <PassQrModal pass={openPass} onClose={() => setOpenPass(null)} />
     </View>
   );
 }

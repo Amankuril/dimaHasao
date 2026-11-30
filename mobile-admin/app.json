@@ -45,8 +45,17 @@
         "expo-image-picker",
         {
           "photosPermission": "Photos are used for banners, menu items, profiles and documents you upload.",
-          "cameraPermission": "The camera is used to take photos for banners, menu items, profiles and documents.",
+          "cameraPermission": "The camera is used to take photos for banners, menu items, profiles and documents, and to scan festival passes at the gate.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "The camera is used to take photos for banners, menu items, profiles and documents, and to scan festival passes at the gate.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
         }
       ],
       [

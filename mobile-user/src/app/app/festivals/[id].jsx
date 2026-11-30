@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Image from '../../../components/Img';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import { StatusBadge, fa } from '../../../components/ds';
 import { Header, PatternDivider } from '../../../components/dh/Header';
 import { GreenButton, Panel, PanelTitle, Pulse, StateBlock, dhs } from '../../../components/dh/ui';
 import { useBooking } from '../../../context/BookingContext';
+import { PassQrCode, PassQrModal } from '../../../components/dh/PassQr';
 import {
   checkoutFestivalBasket,
   createGroupPaymentOrder,
@@ -37,6 +38,7 @@ export default function FestivalDetailScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
   const [createdPassData, setCreatedPassData] = useState(null);
+  const [openPass, setOpenPass] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -348,8 +350,24 @@ export default function FestivalDetailScreen() {
               {/* One pass code per category: they are scanned separately at the gate. */}
               <View style={{ gap: space.sm }}>
                 {createdPassData.passes.map((pass) => (
-                  <View key={pass.bookingId} style={styles.passRow}>
-                    <Fa name="fa-solid fa-qrcode" size={32} color={color.text} />
+                  <Pressable
+                    key={pass.bookingId}
+                    style={styles.passRow}
+                    disabled={!pass.qrCode}
+                    onPress={() =>
+                      setOpenPass({
+                        qrCode: pass.qrCode,
+                        festivalName: createdPassData.festivalName,
+                        dates: createdPassData.dates,
+                        ticketCategory: pass.category,
+                        ticketCount: pass.count,
+                        admittedCount: 0,
+                      })
+                    }
+                    accessibilityRole="button"
+                    accessibilityLabel={`Show the QR for ${pass.count} × ${pass.category}`}
+                  >
+                    {pass.qrCode ? <PassQrCode value={pass.qrCode} size={64} /> : <Fa name="fa-solid fa-qrcode" size={32} color={color.text} />}
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={styles.passName} numberOfLines={1}>
                         {pass.count} × {pass.category}
@@ -357,8 +375,9 @@ export default function FestivalDetailScreen() {
                       <Text style={styles.passCode} selectable>
                         {pass.qrCode}
                       </Text>
+                      {pass.qrCode ? <Text style={styles.passHint}>Tap to enlarge</Text> : null}
                     </View>
-                  </View>
+                  </Pressable>
                 ))}
               </View>
               <View style={styles.passFest}>
@@ -384,6 +403,7 @@ export default function FestivalDetailScreen() {
           </ScrollView>
         ) : null}
       </Dialog>
+      <PassQrModal pass={openPass} onClose={() => setOpenPass(null)} />
     </View>
   );
 }
@@ -420,6 +440,7 @@ const styles = StyleSheet.create({
   pass: { backgroundColor: color.surfaceMuted, borderRadius: radii.lg, padding: space.lg, gap: space.md },
   passRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: color.surface, padding: space.md, borderRadius: radii.md },
   passName: { ...type.bodyStrong, color: color.text },
+  passHint: { ...type.caption, color: color.primary },
   passCode: { ...type.caption, color: color.textSecondary, marginTop: 2, fontFamily: Platform.select({ android: 'monospace', ios: 'Courier', default: 'monospace' }) },
   passFest: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.borderStrong, paddingTop: space.sm, alignItems: 'center' },
   passFestName: { ...type.subheading, color: color.text, textAlign: 'center' },

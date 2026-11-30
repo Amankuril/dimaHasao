@@ -167,6 +167,8 @@ export const adaptBooking = (b = {}) => {
     image: festival.heroImage || PLACEHOLDER_IMAGE,
     ticketCategory: b.ticketCategoryName || 'Pass',
     ticketCount: Number(b.ticketCount) || 0,
+    // How many the gate has let in; a pass can be used in parts.
+    admittedCount: b.bookingStatus === 'used' ? Number(b.ticketCount) || 0 : Number(b.admittedCount) || 0,
     totalAmount: Number(b.totalAmount) || 0,
     amountPaid: Number(b.amountPaid) || 0,
     paymentStatus: b.paymentStatus || 'pending',

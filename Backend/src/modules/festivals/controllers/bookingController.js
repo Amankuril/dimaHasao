@@ -15,8 +15,14 @@ import Festival, { bookingWindow, festivalStatus } from '../models/Festival.js';
 import FestivalBooking from '../models/FestivalBooking.js';
 
 const bookingRef = () => `FS-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-/** Short, unambiguous at a gate, and unguessable. */
-const issueQrCode = () => `DH-PASS-${crypto.randomBytes(5).toString('hex').toUpperCase()}`;
+/**
+ * The gate code, which is also what the pass QR encodes.
+ *
+ * 8 random bytes. It was 5 — about a trillion codes, few enough that a script
+ * hitting the verify endpoint could plausibly land on a live pass. Codes
+ * already issued at the old length keep working: lookup is by exact match.
+ */
+const issueQrCode = () => `DH-PASS-${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
 
 /** Load a sellable festival and the requested category. */
 const loadCategory = async (festivalId, categoryId) => {
@@ -579,6 +585,9 @@ export const cancelBooking = async (req, res) => {
     if (booking.bookingStatus === 'used') {
       return res.status(400).json({ success: false, message: 'This pass has already been used' });
     }
+    if ((booking.admittedCount || 0) > 0) {
+      return res.status(400).json({ success: false, message: 'Some of these passes have already been used at the gate' });
+    }
 
     booking.bookingStatus = 'cancelled';
     booking.cancelledAt = new Date();
@@ -624,6 +633,12 @@ export const cancelBookingAsAdmin = async (req, res) => {
     }
     if (booking.bookingStatus === 'used') {
       return res.status(409).json({ success: false, message: 'This pass has already been used at the gate' });
+    }
+    if ((booking.admittedCount || 0) > 0) {
+      return res.status(409).json({
+        success: false,
+        message: `${booking.admittedCount} of ${booking.ticketCount} on this pass have already been let in`,
+      });
     }
 
     await releaseHold(booking);
@@ -780,38 +795,181 @@ export const getFestivalBookingSummary = async (req, res) => {
   }
 };
 
+/* ------------------------------------------------------------------ *
+ * Gate check-in
+ * ------------------------------------------------------------------ */
+
+/**
+ * The pass code out of whatever the scanner read.
+ *
+ * The QR holds the bare code today, but a camera also reads codes typed with
+ * stray spaces, or a future QR that wraps the code in a link — so the code is
+ * pulled out of the text rather than the text being taken as the code.
+ */
+const readPassCode = (raw) => {
+  const text = String(raw || '').trim().toUpperCase();
+  const match = text.match(/DH-PASS-[0-9A-F]+/);
+  return match ? match[0] : text;
+};
+
+/** A legacy `used` pass has no count: it was spent whole. */
+const admittedOf = (booking) => (booking.bookingStatus === 'used'
+  ? booking.ticketCount
+  : Math.min(booking.ticketCount, booking.admittedCount || 0));
+
+/** What the gate screen shows about a pass, whatever the verdict. */
+const gateView = (booking) => {
+  const admitted = admittedOf(booking);
+  return {
+    _id: booking._id,
+    bookingId: booking.bookingId,
+    qrCode: booking.qrCode,
+    festivalName: booking.festivalId?.name || booking.festivalName,
+    festivalDates: booking.festivalId?.dates || booking.festivalDates,
+    venue: booking.festivalId?.venue,
+    ticketCategoryName: booking.ticketCategoryName,
+    ticketCount: booking.ticketCount,
+    admittedCount: admitted,
+    remaining: booking.ticketCount - admitted,
+    attendee: booking.attendee,
+    paymentStatus: booking.paymentStatus,
+    bookingStatus: booking.bookingStatus,
+    usedAt: booking.usedAt,
+    checkIns: booking.checkIns || [],
+  };
+};
+
+/** Why a pass cannot be let in, or null when it can. */
+const refusalFor = (booking) => {
+  if (booking.paymentStatus !== 'paid') return { status: 400, message: 'This pass was never paid for' };
+  if (booking.bookingStatus === 'cancelled') return { status: 400, message: 'This pass was cancelled' };
+  if (booking.bookingStatus !== 'confirmed' || admittedOf(booking) >= booking.ticketCount) {
+    const last = booking.usedAt || booking.checkIns?.[booking.checkIns.length - 1]?.at;
+    return {
+      status: 409,
+      message: last
+        ? `Already used on ${new Date(last).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}`
+        : 'This pass has already been used',
+    };
+  }
+  return null;
+};
+
+const findPass = (qrCode) => FestivalBooking.findOne({ qrCode }).populate('festivalId', 'name dates venue');
+
+/**
+ * @route POST /v1/festivals/admin/bookings/lookup
+ * Gate scan, step one: what is this pass and how many can still come in.
+ * Changes nothing, so the scanner can ask how many to admit from a group.
+ */
+export const lookupPass = async (req, res) => {
+  try {
+    const qrCode = readPassCode(req.body.qrCode);
+    if (!qrCode) return res.status(400).json({ success: false, message: 'Scan a pass first' });
+
+    const booking = await findPass(qrCode);
+    if (!booking) return res.status(404).json({ success: false, valid: false, message: 'No pass matches that code' });
+
+    const refusal = refusalFor(booking);
+    if (refusal) {
+      return res.status(refusal.status).json({ success: false, valid: false, message: refusal.message, booking: gateView(booking) });
+    }
+    res.json({ success: true, valid: true, message: 'Valid pass', booking: gateView(booking) });
+  } catch (error) {
+    console.error('Look up festival pass error:', error);
+    res.status(500).json({ success: false, message: 'Failed to look up this pass' });
+  }
+};
+
 /**
  * @route POST /v1/festivals/admin/bookings/verify
- * Gate scan: look a pass up by its QR and mark it used, once.
+ * Gate scan: let `count` people in on a pass — every one still outstanding
+ * when `count` is left out, which is what the older admin app sends.
+ *
+ * A single conditional update. This was find, check, save: two gates scanning
+ * the same pass together both read it unused and both said "Pass accepted".
+ * Now the count can only move while there is room for it, so exactly one of
+ * two racing scans wins and the other is told it is already used.
  */
 export const verifyPass = async (req, res) => {
   try {
-    const qrCode = String(req.body.qrCode || '').trim().toUpperCase();
+    const qrCode = readPassCode(req.body.qrCode);
     if (!qrCode) return res.status(400).json({ success: false, message: 'Scan a pass first' });
 
-    const booking = await FestivalBooking.findOne({ qrCode }).populate('festivalId', 'name dates venue');
-    if (!booking) return res.status(404).json({ success: false, valid: false, message: 'No pass matches that code' });
+    const hasCount = req.body.count !== undefined && req.body.count !== null && req.body.count !== '';
+    const count = hasCount ? Number(req.body.count) : null;
+    if (hasCount && (!Number.isInteger(count) || count < 1)) {
+      return res.status(400).json({ success: false, message: 'Admit at least one person' });
+    }
 
-    if (booking.paymentStatus !== 'paid') {
-      return res.status(400).json({ success: false, valid: false, message: 'This pass was never paid for', booking });
-    }
-    if (booking.bookingStatus === 'cancelled') {
-      return res.status(400).json({ success: false, valid: false, message: 'This pass was cancelled', booking });
-    }
-    if (booking.bookingStatus === 'used') {
-      return res.status(409).json({
-        success: false,
-        valid: false,
-        message: `Already used on ${new Date(booking.usedAt).toLocaleString('en-IN')}`,
-        booking,
+    const admitted = { $ifNull: ['$admittedCount', 0] };
+    const admitting = hasCount ? count : { $subtract: ['$ticketCount', admitted] };
+    const now = new Date();
+
+    const updated = await FestivalBooking.findOneAndUpdate(
+      {
+        qrCode,
+        paymentStatus: 'paid',
+        bookingStatus: 'confirmed',
+        $expr: hasCount
+          ? { $lte: [{ $add: [admitted, count] }, '$ticketCount'] }
+          : { $lt: [admitted, '$ticketCount'] },
+      },
+      [
+        {
+          $set: {
+            checkIns: {
+              $concatArrays: [
+                { $ifNull: ['$checkIns', []] },
+                [{
+                  count: admitting,
+                  at: now,
+                  adminId: req.admin?._id || null,
+                  adminName: req.admin?.name || req.admin?.email || '',
+                }],
+              ],
+            },
+            admittedCount: { $add: [admitted, admitting] },
+          },
+        },
+        {
+          $set: {
+            bookingStatus: { $cond: [{ $gte: ['$admittedCount', '$ticketCount'] }, 'used', '$bookingStatus'] },
+            usedAt: { $cond: [{ $gte: ['$admittedCount', '$ticketCount'] }, now, '$usedAt'] },
+          },
+        },
+      ],
+      { new: true, updatePipeline: true }
+    ).populate('festivalId', 'name dates venue');
+
+    if (updated) {
+      const letIn = updated.checkIns[updated.checkIns.length - 1]?.count || 0;
+      const view = gateView(updated);
+      return res.json({
+        success: true,
+        valid: true,
+        admitted: letIn,
+        message: view.remaining > 0
+          ? `Admit ${letIn} · ${view.remaining} of ${view.ticketCount} still to come`
+          : `Admit ${letIn}`,
+        booking: view,
       });
     }
 
-    booking.bookingStatus = 'used';
-    booking.usedAt = new Date();
-    await booking.save();
-
-    res.json({ success: true, valid: true, message: 'Pass accepted', booking });
+    // Nothing moved — say why.
+    const booking = await findPass(qrCode);
+    if (!booking) return res.status(404).json({ success: false, valid: false, message: 'No pass matches that code' });
+    const refusal = refusalFor(booking);
+    if (refusal) {
+      return res.status(refusal.status).json({ success: false, valid: false, message: refusal.message, booking: gateView(booking) });
+    }
+    const view = gateView(booking);
+    return res.status(409).json({
+      success: false,
+      valid: false,
+      message: `Only ${view.remaining} of ${view.ticketCount} left on this pass`,
+      booking: view,
+    });
   } catch (error) {
     console.error('Verify festival pass error:', error);
     res.status(500).json({ success: false, message: 'Failed to verify this pass' });
@@ -825,6 +983,7 @@ export default {
   cancelBooking,
   getAdminBookings,
   verifyPass,
+  lookupPass,
   confirmBookingPayment,
   releaseHold,
 };

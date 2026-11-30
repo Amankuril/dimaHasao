@@ -75,7 +75,27 @@ const festivalBookingSchema = new mongoose.Schema({
   },
   /** Issued on payment; the gate scans this. */
   qrCode: { type: String, index: true },
+  /** Set when the last person on the pass is let in. */
   usedAt: { type: Date },
+
+  /**
+   * How many of `ticketCount` have been let in at the gate.
+   *
+   * One code covers every ticket in a booking, and checking in used to spend
+   * all of them at once — a family of four arriving in two cars could not get
+   * the second pair in. The pass is `used` only once this reaches
+   * `ticketCount`. Absent on bookings checked in before this existed: a
+   * `used` one of those counts as fully admitted.
+   */
+  admittedCount: { type: Number, default: 0, min: 0 },
+  /** Every gate check-in, for disputes ("we were never let in"). */
+  checkIns: [{
+    _id: false,
+    count: { type: Number, required: true, min: 1 },
+    at: { type: Date, required: true },
+    adminId: { type: mongoose.Schema.Types.ObjectId },
+    adminName: { type: String, trim: true },
+  }],
   cancelledAt: { type: Date },
   cancellationReason: { type: String, trim: true },
 }, { timestamps: true });

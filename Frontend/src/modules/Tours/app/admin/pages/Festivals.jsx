@@ -5,12 +5,13 @@
  * in Global instead of a module panel. A pass allocation is real inventory —
  * `soldTickets` is never editable here, only ever moved by a paid booking.
  */
-import React, { useCallback, useEffect, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, Clock, Loader2, Plus, QrCode, Save, Sparkles, Ticket, Trash2, X, Pencil, Eye } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { CalendarDays, ChevronLeft, ChevronRight, Clock, Loader2, Minus, Plus, QrCode, Save, ScanQrCode, Sparkles, Ticket, Trash2, X, Pencil, Eye } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 import festivalService from '../../../services/festivalService';
 import FestivalDetail from './FestivalDetail';
+import GateScanner from '../components/GateScanner';
 import { StatCard, StepIndicator, IconAction } from '../components/ui';
 import ImageField from '../components/ImageField';
 
@@ -87,6 +88,12 @@ const Festivals = () => {
   const [scan, setScan] = useState('');
   const [scanResult, setScanResult] = useState(null);
   const [scanning, setScanning] = useState(false);
+  // A typed group pass waiting on "how many": { booking, count }.
+  const [typedGroup, setTypedGroup] = useState(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  // A USB/Bluetooth barcode scanner types the code and presses Enter, so the
+  // box keeps focus after each check-in and the next pass can go straight in.
+  const scanInput = useRef(null);
 
   const load = useCallback(async () => {
     try {
@@ -200,18 +207,41 @@ const Festivals = () => {
     }
   };
 
-  const verifyPass = async (event) => {
-    event.preventDefault();
-    if (!scan.trim()) return;
+  const admitTyped = async (code, count) => {
     try {
       setScanning(true);
-      const result = await festivalService.verifyFestivalPass(scan.trim().toUpperCase());
+      const result = await festivalService.verifyFestivalPass(code, count);
       setScanResult({ ok: true, ...result });
       setScan('');
+      setTypedGroup(null);
     } catch (error) {
       setScanResult({ ok: false, message: error.message || 'Could not verify that pass' });
     } finally {
       setScanning(false);
+      setTimeout(() => scanInput.current?.focus(), 0);
+    }
+  };
+  // Typed codes go through the same lookup as the camera, so a group pass
+  // asks how many rather than letting the whole group in at once.
+  const verifyPass = async (event) => {
+    event.preventDefault();
+    const code = scan.trim().toUpperCase();
+    if (!code) return;
+    setScanResult(null);
+    setTypedGroup(null);
+    try {
+      setScanning(true);
+      const { booking } = await festivalService.lookupFestivalPass(code);
+      if ((booking?.remaining || 0) > 1) {
+        setTypedGroup({ booking, count: booking.remaining });
+        setScanning(false);
+        return;
+      }
+      await admitTyped(booking?.qrCode || code, 1);
+    } catch (error) {
+      setScanResult({ ok: false, message: error.message || 'Could not verify that pass' });
+      setScanning(false);
+      setTimeout(() => scanInput.current?.focus(), 0);
     }
   };
 
@@ -475,13 +505,47 @@ const Festivals = () => {
           <QrCode size={16} className="text-[#0a4d2b]" /> Gate check-in
         </h3>
         <div className="flex gap-2">
-          <input className={field} value={scan} onChange={(e) => setScan(e.target.value)}
+          <input ref={scanInput} className={field} value={scan} onChange={(e) => setScan(e.target.value)}
             placeholder="Scan or type a pass code, e.g. DH-PASS-" />
           <button type="submit" disabled={scanning || !scan.trim()}
-            className="px-5 py-2.5 bg-[#0a4d2b] text-white rounded-xl font-medium text-sm hover:bg-[#06381e] disabled:opacity-60 shrink-0">
+            className="px-5 py-2.5 border border-neutral-300 text-neutral-800 rounded-xl font-medium text-sm hover:bg-neutral-50 disabled:opacity-60 shrink-0">
             {scanning ? <Loader2 size={16} className="animate-spin" /> : 'Check in'}
           </button>
+          <button type="button" onClick={() => setScannerOpen(true)}
+            className="px-4 py-2.5 bg-[#0a4d2b] text-white rounded-xl font-medium text-sm hover:bg-[#06381e] shrink-0 flex items-center gap-2">
+            <ScanQrCode size={16} /> Scan with camera
+          </button>
         </div>
+        {typedGroup && (
+          <div className="p-3 rounded-xl border border-neutral-200 bg-neutral-50 space-y-2">
+            <p className="text-sm font-medium text-neutral-900">Admit how many?</p>
+            <p className="text-sm text-neutral-600">
+              {[typedGroup.booking.ticketCategoryName, typedGroup.booking.attendee?.name].filter(Boolean).join(' · ')}
+              {' — '}{typedGroup.booking.remaining} of {typedGroup.booking.ticketCount} still to come in
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" disabled={typedGroup.count <= 1}
+                onClick={() => setTypedGroup((g) => ({ ...g, count: Math.max(1, g.count - 1) }))}
+                className="w-10 h-10 rounded-lg border border-neutral-300 bg-white flex items-center justify-center disabled:opacity-40" aria-label="One fewer">
+                <Minus size={14} />
+              </button>
+              <span className="w-10 text-center text-lg font-semibold">{typedGroup.count}</span>
+              <button type="button" disabled={typedGroup.count >= typedGroup.booking.remaining}
+                onClick={() => setTypedGroup((g) => ({ ...g, count: Math.min(g.booking.remaining, g.count + 1) }))}
+                className="w-10 h-10 rounded-lg border border-neutral-300 bg-white flex items-center justify-center disabled:opacity-40" aria-label="One more">
+                <Plus size={14} />
+              </button>
+              <button type="button" disabled={scanning} onClick={() => admitTyped(typedGroup.booking.qrCode, typedGroup.count)}
+                className="px-5 py-2.5 bg-[#0a4d2b] text-white rounded-xl font-medium text-sm hover:bg-[#06381e] disabled:opacity-60">
+                Admit {typedGroup.count}
+              </button>
+              <button type="button" onClick={() => setTypedGroup(null)}
+                className="px-4 py-2.5 border border-neutral-300 rounded-xl text-sm font-medium text-neutral-700">
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
         {scanResult && (
           <div className={`flex items-start gap-2 p-3 rounded-xl text-sm ${
             scanResult.valid ? 'bg-emerald-50 text-emerald-800 border border-emerald-100'
@@ -495,6 +559,7 @@ const Festivals = () => {
           </div>
         )}
       </form>
+      <GateScanner open={scannerOpen} onClose={() => setScannerOpen(false)} />
 
       {loading ? (
         <div className="p-12 text-center text-neutral-500"><Loader2 size={22} className="animate-spin inline" /></div>
