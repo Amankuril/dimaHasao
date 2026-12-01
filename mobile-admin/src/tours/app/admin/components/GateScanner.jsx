@@ -15,7 +15,7 @@
  * the second read would come back "already used" over the first one's green.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, Modal, Pressable, StyleSheet, Vibration, View } from 'react-native';
+import { Linking, Modal, Pressable, StyleSheet, Vibration, View, useWindowDimensions } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, Flashlight, FlashlightOff, Minus, Plus, X } from 'lucide-react-native';
@@ -32,6 +32,14 @@ const passLine = (b) =>
 
 export default function GateScanner({ visible, onClose, onCheckedIn }) {
   const insets = useSafeAreaInsets();
+  /*
+   * Sized from the window, not by absolute-fill stretching. On the release APK
+   * the overlay did not stretch to the Modal's height, so the box sat at the
+   * very top under the status bar with the hint right below it.
+   */
+  const { width: winW, height: winH } = useWindowDimensions();
+  const aimSize = Math.round(Math.min(winW * 0.72, winH * 0.42, 300));
+  const aimTop = Math.max(insets.top + 96, Math.round((winH - aimSize) / 2) - 24);
   const [permission, requestPermission] = useCameraPermissions();
   const [torch, setTorch] = useState(false);
   // scanning | checking | choose | result
@@ -127,7 +135,7 @@ export default function GateScanner({ visible, onClose, onCheckedIn }) {
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View style={styles.root}>
+      <View style={[styles.root, { width: winW, height: winH }]}>
         {granted ? (
           <CameraView
             style={StyleSheet.absoluteFill}
@@ -175,8 +183,8 @@ export default function GateScanner({ visible, onClose, onCheckedIn }) {
 
         {/* Aim box */}
         {granted && (phase === 'scanning' || phase === 'checking') ? (
-          <View style={styles.aimWrap} pointerEvents="none">
-            <View style={styles.aim} />
+          <View style={[styles.aimWrap, { top: aimTop }]} pointerEvents="none">
+            <View style={[styles.aim, { width: aimSize, height: aimSize }]} />
             <Text style={styles.aimHint}>{phase === 'checking' ? 'Checking…' : 'Hold the pass QR inside the box'}</Text>
           </View>
         ) : null}
@@ -254,7 +262,7 @@ const styles = StyleSheet.create({
   topTitle: { color: '#fff', fontSize: 16, fontFamily: 'Poppins_600SemiBold' },
   roundBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.15)' },
   roundBtnSpacer: { width: 44, height: 44 },
-  aimWrap: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  aimWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   aim: { width: 250, height: 250, borderRadius: radii.lg, borderWidth: 3, borderColor: '#fff' },
   aimHint: {
     marginTop: space.lg,
