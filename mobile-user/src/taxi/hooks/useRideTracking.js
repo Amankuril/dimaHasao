@@ -417,6 +417,13 @@ export function useRideTracking() {
   const routePrefix = getTaxiUserRoutePrefix(location.pathname);
   const routeHome = routePrefix;
   const routeComplete = `${routePrefix}/ride/complete`;
+  // The tracking screen can stay mounted under other screens, and its poll and
+  // socket handlers kept firing the end-of-ride redirect: a rider who had moved
+  // on to Food or Hotels was dragged back to the feedback page again and again.
+  // Redirect only while tracking is the screen the rider is looking at.
+  const pathnameRef = useRef(location.pathname);
+  pathnameRef.current = location.pathname;
+  const isTrackingOnScreen = () => String(pathnameRef.current || '').includes('/ride/tracking');
   const routeChat = `${routePrefix}/ride/chat`;
   const routeSupport = `${routePrefix}/support`;
   const routeSos = `${routePrefix}/safety/sos`;
@@ -621,6 +628,7 @@ export function useRideTracking() {
     () => () => {
       // We don't clear the ride on mount anymore to allow refreshes on the rating page.
       // clearCurrentRide() is now called after submission or when skipping.
+      if (!isTrackingOnScreen()) return;
       navigate(routeHome, { replace: true });
     },
     [navigate, routeHome],
@@ -645,6 +653,7 @@ export function useRideTracking() {
       };
 
       saveCurrentRide(completedRideSnapshot);
+      if (!isTrackingOnScreen()) return;
       navigate(routeComplete, {
         replace: true,
         state: completedRideSnapshot,
@@ -916,6 +925,7 @@ export function useRideTracking() {
 
     clearCurrentRide();
     const timeoutId = setTimeout(() => {
+      if (!isTrackingOnScreen()) return;
       navigate(routeHome, { replace: true });
     }, 700);
 

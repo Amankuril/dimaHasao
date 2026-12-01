@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Keyboard, KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
 import MapView, { PROVIDER_GOOGLE } from 'react-native-maps';
@@ -164,9 +164,13 @@ const reverseGeocodeAddress = async (lat, lng) => {
   return null;
 };
 
-const textSearchPlaces = async (textQuery, bounds) => {
+const textSearchPlaces = async (textQuery, bounds, near) => {
   const body = { textQuery, maxResultCount: 6 };
-  if (bounds) {
+  // Bias to where the rider is; the zone centre is only a fallback.
+  if (Array.isArray(near) && near.length === 2 && Number.isFinite(near[0]) && Number.isFinite(near[1])) {
+    body.latitude = near[1];
+    body.longitude = near[0];
+  } else if (bounds) {
     body.latitude = (bounds.north + bounds.south) / 2;
     body.longitude = (bounds.east + bounds.west) / 2;
   }
@@ -227,6 +231,7 @@ export default function SelectLocation() {
   const [serviceStores, setServiceStores] = useState([]);
   const [remoteResults, setRemoteResults] = useState([]);
   const [isSearchingLocations, setIsSearchingLocations] = useState(false);
+  const [nearbyPlaces, setNearbyPlaces] = useState([]);
   const mapRef = useRef(null);
   const lastCenterRef = useRef(DISTRICT_CENTER);
   const reverseGeocodeTimerRef = useRef(null);
@@ -327,8 +332,35 @@ export default function SelectLocation() {
         coords: Number.isFinite(Number(store.longitude)) && Number.isFinite(Number(store.latitude)) ? [Number(store.longitude), Number(store.latitude)] : null,
       }));
     }
+    if (nearbyPlaces.length) return nearbyPlaces;
+    // No Places result: the district list, closest to the pickup first.
+    if (Array.isArray(pickupCoords) && pickupCoords.length === 2) {
+      const [lng, lat] = pickupCoords;
+      return [...allResults]
+        .sort((a, b) => ((a.coords[0] - lng) ** 2 + (a.coords[1] - lat) ** 2) - ((b.coords[0] - lng) ** 2 + (b.coords[1] - lat) ** 2))
+        .slice(0, 6);
+    }
     return allResults.slice(0, 6);
-  }, [currentZone, serviceStores]);
+  }, [currentZone, serviceStores, nearbyPlaces, pickupCoords]);
+
+  // Places around the pickup point, shown before the rider types anything.
+  const nearbyKey = Array.isArray(pickupCoords) && pickupCoords.length === 2
+    ? `${Number(pickupCoords[1]).toFixed(3)},${Number(pickupCoords[0]).toFixed(3)}`
+    : '';
+  useEffect(() => {
+    if (!nearbyKey) return undefined;
+    let active = true;
+    const [lat, lng] = nearbyKey.split(',').map(Number);
+    geocodeAPI.nearby({ latitude: lat, longitude: lng, radius: 500, maxResultCount: 8 })
+      .then((res) => {
+        if (!active) return;
+        const places = res?.data?.data?.places;
+        const list = (Array.isArray(places) ? places : []).map(placeToResult).filter((r) => r.coords && r.title);
+        setNearbyPlaces(list.slice(0, 6));
+      })
+      .catch(() => { if (active) setNearbyPlaces([]); });
+    return () => { active = false; };
+  }, [nearbyKey]);
 
   const isInitialDefault = useMemo(() => {
     const trimmedQuery = query.trim();
@@ -369,7 +401,7 @@ export default function SelectLocation() {
     const timeoutId = setTimeout(async () => {
       let nextResults = [];
       try {
-        const places = await textSearchPlaces(query.trim(), zoneBounds);
+        const places = await textSearchPlaces(query.trim(), zoneBounds, pickupCoords);
         nextResults = places.slice(0, 6).map(placeToResult);
       } catch {
         nextResults = [];
@@ -380,7 +412,7 @@ export default function SelectLocation() {
       setIsSearchingLocations(false);
     }, 350);
     return () => clearTimeout(timeoutId);
-  }, [query, zoneBounds]);
+  }, [query, zoneBounds, pickupCoords]);
 
   const searchResults = useMemo(() => {
     const merged = [...remoteResults, ...localSearchResults];
@@ -692,7 +724,7 @@ export default function SelectLocation() {
     longitudeDelta: 0.006,
   };
 
-  const heading = query.trim().length > 0 ? 'Search Results' : currentZone?.name ? `${currentZone.name} Suggestions` : 'Popular Locations';
+  const heading = query.trim().length > 0 ? 'Search Results' : 'Nearby places';
 
   // iOS keyboard: the screen sits under the module header, so the avoiding view needs its own window offset.
   const kavRef = useRef(null);
@@ -705,7 +737,7 @@ export default function SelectLocation() {
     <KeyboardAvoidingView
       ref={kavRef}
       onLayout={measureKav}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
       keyboardVerticalOffset={kavOffset}
       style={styles.root}
     >
@@ -879,11 +911,6 @@ export default function SelectLocation() {
               </Text>
             </View>
           )}
-          {!query.trim().length && currentZone?.name ? (
-            <Text style={styles.note}>
-              Popular suggestions are pulled from the admin-created stores in the <Text style={{ color: color.textSecondary, fontFamily: 'Poppins_600SemiBold' }}>{currentZone.name}</Text> zone.
-            </Text>
-          ) : null}
         </View>
       </ScrollView>}
 

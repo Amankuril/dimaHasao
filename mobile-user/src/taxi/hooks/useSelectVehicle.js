@@ -895,6 +895,8 @@ export function useSelectVehicle() {
   const [paymentMethod, setPaymentMethod] = useState('Cash');
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showCouponModal, setShowCouponModal] = useState(false);
+  // null = the account holder rides; { name, phone } = booked for someone else.
+  const [passenger, setPassenger] = useState(null);
   const [showBidModal, setShowBidModal] = useState(false);
   const [previewVehicleId, setPreviewVehicleId] = useState('');
   const [availablePromos, setAvailablePromos] = useState([]);
@@ -1831,6 +1833,7 @@ export function useSelectVehicle() {
         rideMode,
         scheduledAt: rideMode === 'schedule' ? new Date(scheduledAt).toISOString() : null,
         allowedPaymentMethods,
+        passenger: passenger ? { name: passenger.name, phone: passenger.phone } : null,
         searchNonce: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       },
     });
@@ -1876,6 +1879,8 @@ export function useSelectVehicle() {
   };
 
   return {
+    passenger,
+    setPassenger,
     location,
     searchParams,
     queryVehicleType,

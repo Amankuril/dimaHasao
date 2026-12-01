@@ -503,6 +503,7 @@ export function useSearchingDriver() {
           service_location_id: routeState.service_location_id || routeState.serviceLocationId || '',
           transport_type: routeState.transport_type || routeState.transportType || routeState.vehicle?.transportType || 'taxi',
           scheduledAt: routeState.scheduledAt || null,
+          passenger: routeState.passenger || undefined,
         };
 
 

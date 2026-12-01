@@ -48,8 +48,33 @@ export default function SelectVehicle() {
     clearAppliedPromo, canProceed, handleBook, shouldUseDriverBidding, previewVehicle, previewAvailability, formatDispatchLabel, showBidModal, setShowBidModal,
     selectedBidCeiling, selectedBidSteps, bidStepCount, setBidStepCount, selectedBidFloorFare, selectedBidCeilingMaxFare, proceedToBooking, promoCodeInput,
     setPromoCodeInput, setPromoError, setPromoFeedback, applyingPromoCode, applyPromoCode, isLoadingPromos, formatPromoSummary, paymentOptions,
-    formatDateTimeInputValue, getDriverPosition, buildFallbackRoute,
+    formatDateTimeInputValue, getDriverPosition, buildFallbackRoute, passenger, setPassenger,
   } = s;
+  const [showRiderModal, setShowRiderModal] = useState(false);
+  const [riderMode, setRiderMode] = useState('self');
+  const [riderName, setRiderName] = useState('');
+  const [riderPhone, setRiderPhone] = useState('');
+  const [riderError, setRiderError] = useState('');
+  const openRiderModal = () => {
+    setRiderMode(passenger ? 'other' : 'self');
+    setRiderName(passenger?.name || '');
+    setRiderPhone(passenger?.phone || '');
+    setRiderError('');
+    setShowRiderModal(true);
+  };
+  const saveRider = () => {
+    if (riderMode === 'self') {
+      setPassenger(null);
+      setShowRiderModal(false);
+      return;
+    }
+    const name = riderName.trim();
+    const phone = riderPhone.replace(/\D/g, '');
+    if (!name) { setRiderError('Enter the rider\'s name.'); return; }
+    if (!/^[6-9]\d{9}$/.test(phone)) { setRiderError('Enter a valid 10-digit mobile number.'); return; }
+    setPassenger({ name, phone });
+    setShowRiderModal(false);
+  };
 
   const map = useRef(null);
   const toCoord = (p) => (p && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)) ? { latitude: Number(p.lat), longitude: Number(p.lng) } : null);
@@ -246,10 +271,10 @@ export default function SelectVehicle() {
               <TicketPercent size={18} color={appliedPromo ? color.success : color.goldText} />
               <Text style={[styles.optionText, appliedPromo ? { color: color.success } : null]} numberOfLines={1}>{appliedPromo?.promo?.code || (availablePromos.length ? `Coupon ${availablePromos.length}` : 'Coupon')}</Text>
             </Press>
-            <View style={styles.option}>
-              <User size={18} color={color.textSecondary} />
-              <Text style={styles.optionText}>Myself</Text>
-            </View>
+            <Press scale={0.98} onPress={openRiderModal} accessibilityLabel={passenger ? `Riding: ${passenger.name}. Change` : 'Riding: myself. Change'} style={styles.option}>
+              <User size={18} color={passenger ? color.primary : color.textSecondary} />
+              <Text style={[styles.optionText, passenger ? { color: color.primary } : null]} numberOfLines={1}>{passenger ? passenger.name : 'Myself'}</Text>
+            </Press>
           </View>
 
           {appliedPromo || promoError || promoFeedback ? (
@@ -354,6 +379,53 @@ export default function SelectVehicle() {
           <Button title="Cancel" variant="outline" onPress={() => setShowBidModal(false)} style={{ flex: 1 }} />
           <Button title="Send bid" onPress={proceedToBooking} style={{ flex: 1 }} />
         </View>
+      </Sheet>
+
+      {/* Who is riding */}
+      <Sheet visible={showRiderModal} onClose={() => setShowRiderModal(false)} insets={insets}>
+        <Text style={styles.kicker}>Who is riding</Text>
+        <Text style={styles.modalTitle}>Book for yourself or someone else</Text>
+        <Text style={styles.modalBody}>The driver will see and call the rider&apos;s number.</Text>
+        <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.lg }}>
+          {[['self', 'Myself'], ['other', 'Someone else']].map(([key, label]) => (
+            <Press
+              key={key}
+              scale={0.98}
+              onPress={() => { setRiderMode(key); setRiderError(''); }}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: riderMode === key }}
+              style={[styles.riderChoice, riderMode === key ? styles.riderChoiceOn : null]}
+            >
+              <Text style={[styles.optionText, riderMode === key ? { color: color.primary } : null]}>{label}</Text>
+            </Press>
+          ))}
+        </View>
+        {riderMode === 'other' ? (
+          <View style={{ gap: space.sm, marginTop: space.md }}>
+            <TextInput
+              value={riderName}
+              onChangeText={(t) => { setRiderName(t); setRiderError(''); }}
+              placeholder="Rider's name"
+              placeholderTextColor={color.textDisabled}
+              autoCapitalize="words"
+              maxLength={80}
+              accessibilityLabel="Rider's name"
+              style={[styles.couponInput, { flex: 0 }]}
+            />
+            <TextInput
+              value={riderPhone}
+              onChangeText={(t) => { setRiderPhone(t.replace(/\D/g, '').slice(0, 10)); setRiderError(''); }}
+              placeholder="Rider's mobile number"
+              placeholderTextColor={color.textDisabled}
+              keyboardType="phone-pad"
+              maxLength={10}
+              accessibilityLabel="Rider's mobile number"
+              style={[styles.couponInput, { flex: 0 }]}
+            />
+          </View>
+        ) : null}
+        {riderError ? <Text style={[styles.couponMsg, { color: color.danger }]}>{riderError}</Text> : null}
+        <Button title="Done" onPress={saveRider} style={{ marginTop: space.lg }} />
       </Sheet>
 
       {/* Coupons */}
@@ -530,6 +602,8 @@ const styles = StyleSheet.create({
   handle: { width: 44, height: 4, borderRadius: 2, backgroundColor: color.borderStrong, alignSelf: 'center', marginBottom: space.xl },
   kicker: { ...type.overline, color: color.goldText, marginBottom: space.xs },
   modalTitle: { ...type.heading, color: color.text },
+  riderChoice: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radii.md, borderWidth: 1, borderColor: color.border },
+  riderChoiceOn: { borderColor: color.primary, backgroundColor: color.primarySoft },
   modalBody: { ...type.small, marginTop: space.xs, color: color.textMuted },
   previewHead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: space.lg },
   previewIcon: { width: 68, height: 68, borderRadius: radii.lg, backgroundColor: color.surfaceMuted, alignItems: 'center', justifyContent: 'center' },

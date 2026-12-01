@@ -96,6 +96,13 @@ export default function TaxiShell() {
   const insets = useSafeAreaInsets();
   // The module header already sits below the status bar, so the screens under it must not pad for it again.
   const innerInsets = useMemo(() => ({ ...insets, top: 0 }), [insets]);
+  // Back steps out one taxi screen at a time; only the taxi home leaves for the app home.
+  // It used to jump to /app from every taxi screen, so there was no way back a step.
+  const onHeaderBack = () => {
+    const atTaxiHome = /^\/taxi(\/user)?\/?$/.test(pathname || '');
+    if (!atTaxiHome && router.canGoBack()) router.back();
+    else router.navigate('/app');
+  };
   if (booting) return null;
   // Guests cannot browse taxi: the shared login, returning to where they were.
   if (!signedIn) return <Redirect href={{ pathname: '/app/login', params: { from: pathname } }} />;
@@ -105,7 +112,7 @@ export default function TaxiShell() {
         <Listeners />
         {/* Web: routes.jsx TaxiUserShell -> ModuleShell (module header + divider above every taxi screen). */}
         <View style={{ flex: 1, backgroundColor: color.bg }}>
-          <Header title="TAXI / AUTO" subtitle="Book your ride, travel with ease" rightAction="none" onBack={() => router.navigate('/app')} />
+          <Header title="TAXI / AUTO" subtitle="Book your ride, travel with ease" rightAction="none" onBack={onHeaderBack} />
           <PatternDivider variant="green-gold" />
           <SafeAreaInsetsContext.Provider value={innerInsets}>
             <View style={{ flex: 1 }}>
