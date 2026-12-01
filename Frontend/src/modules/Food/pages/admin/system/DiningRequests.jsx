@@ -4,6 +4,7 @@ import { adminAPI } from "@food/api"
 import { Button } from "@food/components/ui/button"
 import { Badge } from "@food/components/ui/badge"
 import { toast } from "sonner"
+import { useAdminAutoRefresh } from "@food/hooks/useAdminAutoRefresh"
 
 const debugError = (...args) => {}
 
@@ -17,9 +18,12 @@ export default function DiningRequests() {
         fetchRequests()
     }, [])
 
-    const fetchRequests = async () => {
+    // Keep the list current without a manual reload.
+    useAdminAutoRefresh(() => fetchRequests({ silent: true }))
+
+    const fetchRequests = async ({ silent = false } = {}) => {
         try {
-            setLoading(true)
+            if (!silent) setLoading(true)
             const response = await adminAPI.getDiningRequests()
             if (response.data.success) {
                 const data = response.data.data

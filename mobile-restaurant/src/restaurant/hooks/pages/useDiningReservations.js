@@ -307,7 +307,12 @@ export function useDiningReservations() {
     const handleSaveDiningSettings = async () => {
         if (!restaurant || savingDiningSettings || pendingRequest) return
 
-        if (!diningType || diningType.length === 0) {
+        // Keep only categories that exist. Every restaurant carried a stored default
+        // "family-dining" that matches no category: invisible here, yet sent with the
+        // request, so the admin saw "Family dining" on requests nobody chose it for.
+        const knownSlugs = new Set((availableCategories || []).map((c) => c?.slug).filter(Boolean))
+        const chosenTypes = (Array.isArray(diningType) ? diningType : [diningType]).filter((t) => knownSlugs.has(t))
+        if (chosenTypes.length === 0) {
             setDiningSettingsError("Please select at least one dining category")
             toast.error("Dining category is required")
             return
@@ -324,7 +329,7 @@ export function useDiningReservations() {
         const nextDiningSettings = {
             isEnabled: Boolean(diningEnabled),
             maxGuests: nextMaxGuests,
-            diningType: Array.isArray(diningType) ? [...new Set(diningType)] : [diningType],
+            diningType: [...new Set(chosenTypes)],
         }
 
         setDiningSettingsError("")

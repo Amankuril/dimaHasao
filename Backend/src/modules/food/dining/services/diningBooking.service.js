@@ -146,6 +146,18 @@ async function emitBookingUpdate(booking, { notifyUser = true, notifyRestaurant 
         if (io) {
             if (notifyUser && userId) io.to(rooms.user(userId)).emit('dining_booking_update', payload);
             if (notifyRestaurant && restaurantId) io.to(rooms.restaurant(restaurantId)).emit('dining_booking_update', payload);
+            // The partner app rings and shows its "new table request" popup on this
+            // event; it was listened for but never sent, so a booking arrived silently.
+            if (notifyRestaurant && restaurantId && booking.status === 'pending') {
+                io.to(rooms.restaurant(restaurantId)).emit('new_dining_booking', {
+                    ...payload,
+                    _id: String(booking._id),
+                    guests: booking.guests,
+                    date: booking.date,
+                    timeSlot: booking.timeSlot,
+                    user: { name: booking.userId?.name || '' },
+                });
+            }
         }
         const copy = STATUS_COPY[booking.status];
         if (notifyUser && copy && userId) {
@@ -159,7 +171,14 @@ async function emitBookingUpdate(booking, { notifyUser = true, notifyRestaurant 
             await notifyOwnersSafely([{ ownerType: 'RESTAURANT', ownerId: restaurantId }], {
                 title: booking.status === 'pending' ? 'New table booking' : 'Table booking cancelled',
                 body: `${booking.guests} guest(s) · ${fmtDate(booking.date)}, ${booking.timeSlot} · #${booking.bookingId}`,
-                data: { type: 'dining_booking_update', bookingId: String(booking._id), status: booking.status },
+                // A new booking rings like a new order; a cancellation is an ordinary notification.
+                ...(booking.status === 'pending' ? { channelId: 'restaurant_orders_v2', sendToAllDevices: true } : {}),
+                data: {
+                    type: booking.status === 'pending' ? 'new_dining_booking' : 'dining_booking_update',
+                    bookingId: String(booking._id),
+                    status: booking.status,
+                    link: '/food/restaurant/reservations',
+                },
             });
         }
     } catch (err) {
@@ -382,4 +401,65 @@ export async function submitBookingReview(bookingId, userId, rating, comment) {
         .populate('userId');
 
     return formatBooking(populated);
+}
+
+/**
+ * Admin: every table booking, newest first. Filter by status, search by booking
+ * id, restaurant name or guest name/phone. There was no admin view at all.
+ */
+export async function listAdminBookings(query = {}) {
+    const limit = Math.min(Math.max(parseInt(query.limit, 10) || 25, 1), 100);
+    const page = Math.max(parseInt(query.page, 10) || 1, 1);
+    const filter = {};
+    const status = String(query.status || '').trim().toLowerCase();
+    if (status && status !== 'all') filter.status = status;
+
+    const search = String(query.search || '').trim().slice(0, 80);
+    if (search) {
+        const rx = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+        const [restaurants, users] = await Promise.all([
+            FoodRestaurant.find({ restaurantName: rx }).select('_id').limit(200).lean(),
+            FoodUser.find({ $or: [{ name: rx }, { phone: rx }] }).select('_id').limit(200).lean(),
+        ]);
+        filter.$or = [
+            { bookingId: rx },
+            { restaurantId: { $in: restaurants.map((r) => r._id) } },
+            { userId: { $in: users.map((u) => u._id) } },
+        ];
+    }
+
+    const [rows, total, counts] = await Promise.all([
+        FoodDiningBooking.find(filter)
+            .sort({ date: -1, createdAt: -1 })
+            .skip((page - 1) * limit)
+            .limit(limit)
+            .populate('restaurantId', 'restaurantName area city')
+            .populate('userId', 'name phone')
+            .lean(),
+        FoodDiningBooking.countDocuments(filter),
+        FoodDiningBooking.aggregate([{ $group: { _id: '$status', n: { $sum: 1 } } }]),
+    ]);
+
+    return {
+        bookings: rows.map((b) => ({
+            id: String(b._id),
+            bookingId: b.bookingId,
+            restaurantName: b.restaurantId?.restaurantName || '—',
+            restaurantArea: [b.restaurantId?.area, b.restaurantId?.city].filter(Boolean).join(', '),
+            guestName: b.userId?.name || '—',
+            guestPhone: b.userId?.phone || '',
+            guests: b.guests,
+            date: b.date,
+            timeSlot: b.timeSlot,
+            specialRequest: b.specialRequest || '',
+            status: b.status,
+            cancelledBy: b.cancelledBy || null,
+            createdAt: b.createdAt,
+            review: b.review?.rating ? { rating: b.review.rating, comment: b.review.comment || '' } : null,
+        })),
+        total,
+        page,
+        limit,
+        statusCounts: Object.fromEntries(counts.map((c) => [c._id, c.n])),
+    };
 }

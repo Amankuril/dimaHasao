@@ -61,12 +61,11 @@ async function syncRestaurantDiningSettings(restaurantId, diningDoc) {
     await FoodRestaurant.findByIdAndUpdate(
         restaurantId,
         {
+            // Field by field, so diningSettings.facilities survives this write.
             $set: {
-                diningSettings: {
-                    isEnabled: Boolean(diningDoc?.isEnabled),
-                    maxGuests: Math.max(1, Number(diningDoc?.maxGuests) || 6),
-                    diningType: Array.isArray(diningDoc?.diningType) ? diningDoc.diningType : (primaryCategory?.slug ? [primaryCategory.slug] : ['family-dining'])
-                }
+                'diningSettings.isEnabled': Boolean(diningDoc?.isEnabled),
+                'diningSettings.maxGuests': Math.max(1, Number(diningDoc?.maxGuests) || 6),
+                'diningSettings.diningType': Array.isArray(diningDoc?.diningType) ? diningDoc.diningType : (primaryCategory?.slug ? [primaryCategory.slug] : [])
             }
         },
         { new: false }
@@ -168,7 +167,8 @@ function mapDiningRestaurant(restaurant, diningDoc, categoriesById) {
             isEnabled: Boolean(diningDoc?.isEnabled),
             maxGuests: Math.max(1, Number(diningDoc?.maxGuests) || 6),
             pureVegRestaurant: diningDoc?.pureVegRestaurant === true || restaurant?.pureVegRestaurant === true,
-            diningType: primaryCategory?.slug || restaurant?.diningSettings?.diningType || ''
+            diningType: primaryCategory?.slug || restaurant?.diningSettings?.diningType || '',
+            facilities: Array.isArray(restaurant?.diningSettings?.facilities) ? restaurant.diningSettings.facilities : []
         }
     };
 }
@@ -466,7 +466,8 @@ export async function listDiningRestaurantsPublic(query = {}) {
                 isEnabled: true,
                 maxGuests: Math.max(1, Number(doc.maxGuests) || 6),
                 pureVegRestaurant,
-                diningType: doc.categoryIds?.[0]?.slug || restaurant?.diningSettings?.diningType || ''
+                diningType: doc.categoryIds?.[0]?.slug || restaurant?.diningSettings?.diningType || '',
+                facilities: Array.isArray(restaurant?.diningSettings?.facilities) ? restaurant.diningSettings.facilities : []
             }
         };
     });
@@ -498,7 +499,7 @@ export async function createDiningRequest(restaurantId, settings = {}) {
         diningType = [...new Set(diningType)]
     }
 
-    if (diningType.length === 0) diningType = ['family-dining']
+    if (diningType.length === 0) throw new ValidationError('Please select at least one dining category')
 
     const created = await FoodDiningRequest.create({
         restaurantId,
@@ -584,11 +585,9 @@ export async function approveDiningRequest(requestId) {
         restaurantId,
         {
             $set: {
-                diningSettings: {
-                    isEnabled: request.requestedSettings.isEnabled,
-                    maxGuests: request.requestedSettings.maxGuests,
-                    diningType: finalDiningType
-                }
+                'diningSettings.isEnabled': request.requestedSettings.isEnabled,
+                'diningSettings.maxGuests': request.requestedSettings.maxGuests,
+                'diningSettings.diningType': finalDiningType
             }
         }
     );

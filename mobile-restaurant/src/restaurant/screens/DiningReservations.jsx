@@ -11,6 +11,7 @@ import { Press } from '../../components/ui';
 import { toast } from '../../lib/notify';
 import { color, radii, space, type } from '../../theme';
 import { useDiningReservations } from '../hooks/pages/useDiningReservations';
+import DiningFacilitiesEditor from '../components/DiningFacilitiesEditor';
 import { StatTile, sentenceCase } from './finance/financeUi';
 import { Input, Notice, ScreenHeader, Switch } from './inventory/partnerKit';
 
@@ -289,6 +290,8 @@ export default function DiningReservations() {
               </View>
             ) : null}
           </View>
+
+          <DiningFacilitiesEditor />
 
           <View style={styles.block}>
             <View style={styles.limitRow}>

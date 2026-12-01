@@ -112,7 +112,7 @@ const getMealPeriod = (slot) => {
 
 const getOfferLabel = (slot) => {
   const period = getMealPeriod(slot)
-  return period === "lunch" ? "Lunch" : "Carnival"
+  return period === "lunch" ? "Lunch" : "Dinner"
 }
 
 export default function TableBooking() {

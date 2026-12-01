@@ -79,7 +79,8 @@ const getMealPeriod = (slot) => {
   return hour * 60 + minute < 17 * 60 ? 'lunch' : 'dinner';
 };
 
-const getOfferLabel = (slot) => (getMealPeriod(slot) === 'lunch' ? 'Lunch' : 'Carnival');
+// The slot's meal. Evening slots said "Carnival", a leftover label that meant nothing here.
+const getOfferLabel = (slot) => (getMealPeriod(slot) === 'lunch' ? 'Lunch' : 'Dinner');
 
 function CardTitle({ icon: Icon, title, right }) {
   return (

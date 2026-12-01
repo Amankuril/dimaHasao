@@ -41,15 +41,22 @@ const buildImageList = (restaurant) => {
     .filter((value, index, list) => list.indexOf(value) === index);
 };
 
+// Labels for the facility keys a restaurant switches on in its partner app
+// (Backend food/shared/diningFacilities.js). The page used to show one fixed
+// list for every restaurant, true or not.
+const FACILITY_LABELS = {
+  parking: 'Parking',
+  ac: 'Air conditioned',
+  wifi: 'Wi-Fi',
+  outdoor_seating: 'Outdoor seating',
+  live_music: 'Live music',
+  wheelchair: 'Wheelchair access',
+  card_payment: 'Card payment',
+  bar: 'Bar',
+};
 const buildFacilities = (restaurant) => {
-  const facilities = [];
-  if (restaurant?.diningSettings?.tableBookingEnabled !== false) facilities.push('Dinner');
-  if (restaurant?.isAcceptingOrders !== false) facilities.push('Lunch');
-  if (restaurant?.diningSettings?.homeDeliveryAvailable || restaurant?.homeDeliveryAvailable) facilities.push('Home delivery');
-  if (restaurant?.diningSettings?.takeawayAvailable || restaurant?.takeawayAvailable) facilities.push('Takeaway available');
-  if (restaurant?.diningSettings?.vegOnly || restaurant?.vegOnly) facilities.push('Vegetarian only');
-  if (restaurant?.diningSettings?.lessNoisy || restaurant?.ambience === 'quiet') facilities.push('Less noisy');
-  return facilities.length > 0 ? facilities : ['Dinner', 'Lunch', 'Home delivery', 'Takeaway available', 'Vegetarian only', 'Less noisy'];
+  const keys = restaurant?.diningSettings?.facilities;
+  return (Array.isArray(keys) ? keys : []).map((k) => FACILITY_LABELS[k]).filter(Boolean);
 };
 
 const buildFeaturedSections = (menuSections, vegMode = false) =>
@@ -502,17 +509,17 @@ export default function DiningRestaurantDetails() {
                 </View>
               </View>
 
-              <View style={styles.aboutDivider}>
+              {facilities.length ? <View style={styles.aboutDivider}>
                 <Text style={styles.h3}>Facilities</Text>
                 <View style={[styles.grid, { marginTop: space.md, columnGap: space.lg, rowGap: space.md }]}>
-                  {facilities.slice(0, 6).map((facility) => (
+                  {facilities.map((facility) => (
                     <View key={facility} style={[styles.row, { width: facilityCell, gap: space.sm }]}>
                       <CheckCircle2 size={16} color={color.primary} />
                       <Text style={[styles.aboutText, { flex: 1 }]}>{facility}</Text>
                     </View>
                   ))}
                 </View>
-              </View>
+              </View> : null}
             </View>
           </View>
         </View>
