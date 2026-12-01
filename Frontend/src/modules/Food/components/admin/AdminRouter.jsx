@@ -130,6 +130,7 @@ const LandingPageManagement = lazy(() => import("@food/pages/admin/system/Landin
 const DiningManagement = lazy(() => import("@food/pages/admin/system/DiningManagement"));
 const DiningList = lazy(() => import("@food/pages/admin/system/DiningList"));
 const DiningRequests = lazy(() => import("@food/pages/admin/system/DiningRequests"));
+const DiningBookings = lazy(() => import("@food/pages/admin/system/DiningBookings"));
 const CustomizationSettings = lazy(() => import("@food/pages/admin/system/CustomizationSettings"));
 const ArchivedAccounts = lazy(() => import("@food/pages/admin/system/ArchivedAccounts"));
 const RestaurantSettings = lazy(() => import("@food/pages/admin/restaurant/RestaurantSettings"));
@@ -317,6 +318,7 @@ export default function AdminRouter() {
             <Route path="dining-management" element={<DiningManagement />} />
             <Route path="dining-list" element={<DiningList />} />
             <Route path="dining-requests" element={<DiningRequests />} />
+            <Route path="dining-bookings" element={<DiningBookings />} />
             <Route path="customization-settings" element={<CustomizationSettings />} />
             <Route path="archived-accounts" element={<ArchivedAccounts />} />
           </Route>

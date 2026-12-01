@@ -8,6 +8,7 @@ import FilterPanel from "@food/components/admin/orders/FilterPanel"
 import ViewOrderDialog from "@food/components/admin/orders/ViewOrderDialog"
 import SettingsDialog from "@food/components/admin/orders/SettingsDialog"
 import { useGenericTableManagement } from "@food/components/admin/orders/useGenericTableManagement"
+import { startAdminAutoRefresh } from "@food/hooks/useAdminAutoRefresh"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -31,9 +32,9 @@ export default function NewRefundRequests() {
 
   // Fetch refund requests from backend
   useEffect(() => {
-    const fetchRefundRequests = async () => {
+    const fetchRefundRequests = async ({ silent = false } = {}) => {
       try {
-        setIsLoading(true)
+        if (!silent) setIsLoading(true)
         const params = {
           page: 1,
           limit: 1000,
@@ -65,6 +66,8 @@ export default function NewRefundRequests() {
     }
 
     fetchRefundRequests()
+    // Keep the figures current without a manual reload.
+    return startAdminAutoRefresh(() => fetchRefundRequests({ silent: true }))
   }, [])
 
   const {

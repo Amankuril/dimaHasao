@@ -8,6 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@food/components/ui/pop
 import { getFoodDisplayPrice, getFoodVariants } from "@food/utils/foodVariants"
 import AdminListPagination from "@food/components/admin/AdminListPagination"
 import dishFallbackImage from "@food/assets/dish_fallback.webp"
+import { normalizeImageUrl } from "@food/utils/common"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -243,7 +244,9 @@ export default function FoodsList() {
               id: String(f.id || f._id || ""),
               _id: f._id || f.id,
               name: f.name || "Unnamed Item",
-              image: f.image || "",
+              // Uploads are stored as /uploads/… paths; the absolute-URL check below treated every
+              // restaurant photo as missing and showed the stock dish image instead.
+              image: normalizeImageUrl(f.image || (Array.isArray(f.images) ? f.images[0] : "") || ""),
               status: f.isAvailable !== false && String(f.approvalStatus || "").toLowerCase() !== "rejected",
               restaurantId: String(f.restaurantId || ""),
               restaurantName: f.restaurantName || "Unknown Restaurant",

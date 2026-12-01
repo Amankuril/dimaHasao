@@ -481,6 +481,11 @@ export const adminAPI = {
       params,
       contextModule: "admin",
     }),
+  getDiningBookings: (params = {}) =>
+    apiClient.get("/food/admin/dining/bookings", {
+      params,
+      contextModule: "admin",
+    }),
   approveDiningRequest: (id) =>
     apiClient.patch(`/food/admin/dining/requests/${String(id)}/approve`, {}, {
       contextModule: "admin",

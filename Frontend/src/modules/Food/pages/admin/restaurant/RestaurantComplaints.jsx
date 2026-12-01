@@ -17,6 +17,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@food/components/ui/dialog"
+import { useAdminAutoRefresh } from "@food/hooks/useAdminAutoRefresh"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -72,9 +73,12 @@ export default function RestaurantComplaints() {
     fetchComplaints()
   }, [filters])
 
-  const fetchComplaints = async () => {
+  // Keep the list current without a manual reload.
+  useAdminAutoRefresh(() => fetchComplaints({ silent: true }))
+
+  const fetchComplaints = async ({ silent = false } = {}) => {
     try {
-      setLoading(true)
+      if (!silent) setLoading(true)
       const params = {
         page: filters.page,
         limit: filters.limit,

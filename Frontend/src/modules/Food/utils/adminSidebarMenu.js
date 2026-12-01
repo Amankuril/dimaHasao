@@ -212,6 +212,7 @@ export const adminSidebarMenu = [
     items: [
       { type: "link", label: "Dining banners", path: "/admin/food/dining-management", icon: "UtensilsCrossed" },
       { type: "link", label: "Dining list", path: "/admin/food/dining-list", icon: "FileText" },
+      { type: "link", label: "Dining bookings", path: "/admin/food/dining-bookings", icon: "Calendar" },
       { type: "link", label: "Dining category request", path: "/admin/food/dining-requests", icon: "CheckCircle" },
     ],
   },

@@ -139,7 +139,10 @@ export default function JoinRequest() {
     }
     window.addEventListener("focus", onFocus)
     document.addEventListener("visibilitychange", onVisibility)
+    // …and every 30 s while visible, so new join requests appear without a reload.
+    const autoRefreshTimer = setInterval(() => { if (!document.hidden) fetchJoinRequests({ silent: true }) }, 30000)
     return () => {
+      clearInterval(autoRefreshTimer)
       window.removeEventListener("focus", onFocus)
       document.removeEventListener("visibilitychange", onVisibility)
     }

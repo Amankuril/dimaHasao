@@ -7,6 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { exportRestaurantsToPDF } from "@food/components/admin/restaurants/restaurantsExportUtils"
 import { getGoogleMapsApiKey } from "@food/utils/googleMapsApiKey"
 import { formatRestaurantDisplayAddress, getRestaurantDisplayAddress } from "@food/utils/restaurantLocation"
+import { startAdminAutoRefresh } from "@food/hooks/useAdminAutoRefresh"
 
 // Import icons from Dashboard-icons
 const debugLog = (...args) => {}
@@ -204,9 +205,9 @@ export default function RestaurantsList() {
   // Fetch restaurants from backend API
   useEffect(() => {
     let cancelled = false
-    const fetchRestaurants = async () => {
+    const fetchRestaurants = async ({ silent = false } = {}) => {
       try {
-        setLoading(true)
+        if (!silent) setLoading(true)
         setError(null)
 
         const zoneLabelFromRestaurant = (restaurant) => {
@@ -373,7 +374,9 @@ export default function RestaurantsList() {
     }
 
     fetchRestaurants()
-    return () => { cancelled = true }
+    // Keep the figures current without a manual reload.
+    const stopAutoRefresh = startAdminAutoRefresh(() => fetchRestaurants({ silent: true }))
+    return () => { cancelled = true; stopAutoRefresh() }
   }, [])
 
   const [searchParams] = useSearchParams()
@@ -1780,6 +1783,10 @@ export default function RestaurantsList() {
                               {r?.isActive !== false ? 'Active' : 'Inactive'}
                             </span>
                           )}
+                          {/* Food preference: pure veg, or serves both veg and non-veg. */}
+                          <span className={`px-3 py-1 rounded-full text-xs font-medium ${r?.pureVegRestaurant ? "bg-green-100 text-green-700" : "bg-orange-100 text-orange-700"}`}>
+                            {r?.pureVegRestaurant ? "Pure veg" : "Veg & non-veg"}
+                          </span>
                         </div>
                       </div>
                       <div className="flex items-center justify-center md:justify-start gap-6 flex-wrap">

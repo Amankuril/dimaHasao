@@ -4114,7 +4114,7 @@ export async function createRestaurantByAdmin(body) {
             ? {
                 isEnabled: Boolean(body.diningSettings.isEnabled),
                 maxGuests: Math.max(1, parseInt(body.diningSettings.maxGuests, 10) || 6),
-                diningType: toStr(body.diningSettings.diningType) || 'family-dining'
+                diningType: toStr(body.diningSettings.diningType) || ''
             }
             : undefined,
         status: 'approved',
@@ -4185,9 +4185,14 @@ async function sendRestaurantApprovalNotifications(restaurant, existing = {}, is
     const pushTitle = isChangesApproval
         ? 'Profile Changes Approved! ✅'
         : 'Congratulations! 🎉';
+    // A partner who also applied for a hotel learns where that one stands too.
+    const { describeOtherPartnerBusiness } = await import('../../../partner/services/partnerIdentity.js');
+    const otherBusiness = isChangesApproval
+        ? ''
+        : await describeOtherPartnerBusiness(restaurant.ownerPhone || existing.ownerPhone, 'restaurant', 'approved');
     const pushBody = isChangesApproval
         ? `Your profile changes for "${restaurantName}" have been approved and are now live.`
-        : `Your restaurant "${restaurantName}" has been approved. You can now start receiving orders!`;
+        : `Your restaurant "${restaurantName}" has been approved. You can now start receiving orders!${otherBusiness ? ` ${otherBusiness}` : ''}`;
     const targetUrl = isChangesApproval
         ? '/food/restaurant'
         : '/food/restaurant/pending-verification';
@@ -4384,9 +4389,13 @@ export async function rejectRestaurant(id, reason) {
             const rejectTitle = isChangesRejection
                 ? 'Profile Changes Rejected ❌'
                 : 'Update on Registration 📋';
+            const { describeOtherPartnerBusiness } = await import('../../../partner/services/partnerIdentity.js');
+            const otherBusiness = isChangesRejection
+                ? ''
+                : await describeOtherPartnerBusiness(updated.ownerPhone, 'restaurant', 'rejected');
             const rejectBody = isChangesRejection
                 ? `Your profile changes for "${updated.restaurantName}" were rejected. Reason: ${reason || 'Incomplete documents'}.`
-                : `Your restaurant registration for "${updated.restaurantName}" has been rejected. Reason: ${reason || 'Incomplete documents'}.`;
+                : `Your restaurant registration for "${updated.restaurantName}" has been rejected. Reason: ${reason || 'Incomplete documents'}.${otherBusiness ? ` ${otherBusiness}` : ''}`;
             const targetUrl = isChangesRejection ? '/food/restaurant' : '/food/restaurant/pending-verification';
             await notifyOwnersSafely(
                 [{ ownerType: 'RESTAURANT', ownerId: updated._id }],

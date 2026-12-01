@@ -4,6 +4,7 @@ import { adminAPI } from "@food/api"
 import { toast } from "sonner"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@food/components/ui/dialog"
 import { Textarea } from "@food/components/ui/textarea"
+import { useAdminAutoRefresh } from "@food/hooks/useAdminAutoRefresh"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -26,13 +27,16 @@ export default function DeliverySupportTickets() {
     fetchTickets()
   }, [statusFilter, priorityFilter])
 
+  // Keep the list current without a manual reload.
+  useAdminAutoRefresh(() => fetchTickets({ silent: true }))
+
   useEffect(() => {
     fetchStats()
   }, [])
 
-  const fetchTickets = async () => {
+  const fetchTickets = async ({ silent = false } = {}) => {
     try {
-      setLoading(true)
+      if (!silent) setLoading(true)
       const params = {}
       if (statusFilter) params.status = statusFilter
       if (priorityFilter) params.priority = priorityFilter

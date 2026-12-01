@@ -25,6 +25,7 @@ import {
 } from "recharts"
 import { Activity, ArrowUpRight, ShoppingBag, CreditCard, Truck, Receipt, DollarSign, Store, UserCheck, Package, UserCircle, Clock, CheckCircle, Plus, XCircle, IndianRupee } from "lucide-react"
 import { adminAPI } from "@food/api"
+import { startAdminAutoRefresh } from "@food/hooks/useAdminAutoRefresh"
 const debugLog = () => {}
 const debugError = () => {}
 
@@ -68,9 +69,9 @@ export default function AdminHome() {
 
   // Fetch dashboard stats from backend when filters change
   useEffect(() => {
-    const fetchDashboardStats = async () => {
+    const fetchDashboardStats = async ({ silent = false } = {}) => {
       try {
-        setIsLoading(true)
+        if (!silent) setIsLoading(true)
         const params = {
           period: selectedPeriod,
           ...(selectedZone !== "all" ? { zoneId: selectedZone } : {}),
@@ -96,6 +97,8 @@ export default function AdminHome() {
     }
 
     fetchDashboardStats()
+    // Keep the figures current without a manual reload.
+    return startAdminAutoRefresh(() => fetchDashboardStats({ silent: true }))
   }, [selectedZone, selectedPeriod])
 
   // Get order stats from real data

@@ -221,6 +221,7 @@ router.delete('/dining/categories/:id', diningAdminController.deleteDiningCatego
 router.get('/dining/restaurants', diningAdminController.getDiningRestaurants);
 router.patch('/dining/restaurants/:restaurantId', diningAdminController.updateDiningRestaurant);
 router.get('/dining/requests', diningAdminController.listAllDiningRequests);
+router.get('/dining/bookings', diningAdminController.listDiningBookings);
 router.patch('/dining/requests/:id/approve', diningAdminController.approveDiningRequest);
 router.patch('/dining/requests/:id/reject', diningAdminController.rejectDiningRequest);
 

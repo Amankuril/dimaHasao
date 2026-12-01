@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { AnimatePresence, motion } from "framer-motion"
 import {
@@ -70,6 +70,18 @@ export default function Category() {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingCategory, setEditingCategory] = useState(null)
   const [zones, setZones] = useState([])
+  // Zone ids came out as "Zone ID 1a2b3c": name them from the zone list this page already loads.
+  const zoneNames = useMemo(
+    () => new Map(zones.map((z) => [String(z?._id || z?.id || ""), z?.name || z?.zoneName || z?.serviceLocation || ""])),
+    [zones],
+  )
+  const zoneText = (zone) => {
+    if (typeof zone === "string" && zone.trim().toLowerCase() === "global") return "Global"
+    const id = typeof zone === "string" ? zone.trim() : String(zone?._id || zone?.id || "")
+    return zoneNames.get(id) || zoneLabel(zone)
+  }
+  // One save at a time: a second click while the first was in flight created the category twice.
+  const submittingRef = useRef(false)
   const [zonesLoading, setZonesLoading] = useState(false)
   const [formData, setFormData] = useState(defaultFormData)
   const [selectedImageFile, setSelectedImageFile] = useState(null)
@@ -313,7 +325,7 @@ export default function Category() {
         category?.name || "N/A",
         category?.foodTypeScope || "Both",
         category?.isGlobal ? "Global" : "Private",
-        zoneLabel(category?.zoneId),
+        zoneText(category?.zoneId),
         category?.approvalStatus || "pending",
       ])
 
@@ -343,6 +355,8 @@ export default function Category() {
 
   const handleSubmit = async (event) => {
     event.preventDefault()
+    if (submittingRef.current) return
+    submittingRef.current = true
 
     try {
       setUploadingImage(true)
@@ -380,6 +394,7 @@ export default function Category() {
         toast.error(error?.response?.data?.message || "Failed to save category")
       }
     } finally {
+      submittingRef.current = false
       setUploadingImage(false)
     }
   }
@@ -481,7 +496,7 @@ export default function Category() {
                   const creatorName = category?.createdByRestaurant?.name || category?.restaurant?.name || "Admin"
                   const approvalStatus = category?.approvalStatus || "pending"
                   const isRestaurantCategory = Boolean(category?.createdByRestaurantId || category?.restaurantId)
-                  const zoneText = zoneLabel(category?.zoneId)
+                  const zoneTextLabel = zoneText(category?.zoneId)
 
                   return (
                     <tr key={category.id} className="align-top hover:bg-neutral-50/80">
@@ -522,8 +537,8 @@ export default function Category() {
                       </td>
                       <td className="px-4 py-5">
                         <div className="max-w-[180px]">
-                          <p className="truncate text-sm font-medium text-neutral-700" title={zoneText}>
-                            {zoneText}
+                          <p className="truncate text-sm font-medium text-neutral-700" title={zoneTextLabel}>
+                            {zoneTextLabel}
                           </p>
                         </div>
                       </td>
@@ -760,9 +775,10 @@ export default function Category() {
                         </button>
                         <button
                           type="submit"
-                          className="flex-1 rounded-xl bg-neutral-900 px-4 py-3 text-white"
+                          disabled={uploadingImage}
+                          className="flex-1 rounded-xl bg-neutral-900 px-4 py-3 text-white disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                          {editingCategory ? "Update" : "Create"}
+                          {uploadingImage ? "Saving..." : editingCategory ? "Update" : "Create"}
                         </button>
                       </div>
                     </form>

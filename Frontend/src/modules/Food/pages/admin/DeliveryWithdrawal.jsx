@@ -10,6 +10,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@food/components/ui/dialog"
+import { useAdminAutoRefresh } from "@food/hooks/useAdminAutoRefresh"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -56,9 +57,12 @@ export default function DeliveryWithdrawal() {
     fetchRequests()
   }, [activeTab, debouncedSearch, currentPage, pageSize])
 
-  const fetchRequests = async () => {
+  // Keep the list current without a manual reload.
+  useAdminAutoRefresh(() => fetchRequests({ silent: true }))
+
+  const fetchRequests = async ({ silent = false } = {}) => {
     try {
-      setLoading(true)
+      if (!silent) setLoading(true)
       const response = await adminAPI.getDeliveryWithdrawals({
         status: activeTab,
         page: currentPage,

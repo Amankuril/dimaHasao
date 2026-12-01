@@ -70,6 +70,8 @@ const STABLE_KEYS_BY_PATH = {
   "/admin/food/hero-banner-management": "landing_page_management",
   "/admin/food/dining-management": "dining_banners",
   "/admin/food/dining-list": "dining_list",
+  // Same permission as the dining list it sits beside.
+  "/admin/food/dining-bookings": "dining_list",
   "/admin/food/dining-requests": "dining_category_request",
   "/admin/food/broadcast-notification": "broadcast_notification",
   "/admin/food/business-setup": "business_setup",

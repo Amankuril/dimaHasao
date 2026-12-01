@@ -117,8 +117,11 @@ export default function JoiningRequest() {
       }
     }
     window.addEventListener("focus", onFocus)
+    // …and every 30 s while visible, so new requests appear without a reload.
+    const autoRefreshTimer = setInterval(() => { if (!document.hidden) fetchRequests({ silent: true }) }, 30000)
     document.addEventListener("visibilitychange", onVisibility)
     return () => {
+      clearInterval(autoRefreshTimer)
       window.removeEventListener("focus", onFocus)
       document.removeEventListener("visibilitychange", onVisibility)
     }
