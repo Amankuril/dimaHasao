@@ -4,14 +4,57 @@ import { createDeliveryCashDepositOrder, getDeliveryPartnerWalletEnhanced, reque
 import { getDeliveryCashLimitSettings, getDeliveryEmergencyHelp } from '../../admin/services/admin.service.js';
 import { DeliveryBonusTransaction } from '../../admin/models/deliveryBonusTransaction.model.js';
 import { validateDeliveryRegisterDto, validateDeliveryProfileUpdateDto, validateDeliveryBankDetailsDto } from '../validators/delivery.validator.js';
-import { sendResponse } from '../../../../utils/response.js';
+import { sendResponse, sendError } from '../../../../utils/response.js';
 import { getDeliveryReferralStats } from '../services/deliveryReferral.service.js';
+import { FoodDeliveryPartner } from '../models/deliveryPartner.model.js';
+import { readSignupTicket } from '../../../../core/auth/otpAuth/otpAuth.service.js';
+import { getAuthAudience } from '../../../../core/auth/otpAuth/audienceRegistry.js';
+import { issuePendingTicket, readPendingTicket } from '../../../../core/auth/pendingTicket.js';
+
+const last10 = (value) => String(value || '').replace(/\D/g, '').slice(-10);
 
 export const registerDeliveryPartnerController = async (req, res, next) => {
     try {
         const validated = validateDeliveryRegisterDto(req.body);
         const partner = await registerDeliveryPartner(validated, req.files);
-        return sendResponse(res, 201, 'Delivery partner registered successfully', partner);
+        const data = typeof partner?.toObject === 'function' ? partner.toObject() : { ...(partner || {}) };
+        // With the signup ticket from OTP verify for this same phone, hand out a
+        // pending ticket so the review screen can open the dashboard on approval.
+        const signup = readSignupTicket(req.body?.signupToken);
+        const partnerId = data?._id || data?.id;
+        if (signup?.audience === 'delivery' && partnerId && last10(signup.phone) === last10(data.phone)) {
+            data.pendingTicket = issuePendingTicket('delivery', partnerId);
+        }
+        return sendResponse(res, 201, 'Delivery partner registered successfully', data);
+    } catch (error) {
+        next(error);
+    }
+};
+
+/**
+ * POST /food/delivery/pending-session { ticket }
+ * Polled by the "under review" screen. Answers with the status; once the admin
+ * has approved, answers with the session itself (the same one OTP login issues).
+ */
+export const deliveryPendingSessionController = async (req, res, next) => {
+    try {
+        const accountId = readPendingTicket(req.body?.ticket, 'delivery');
+        if (!accountId || !mongoose.Types.ObjectId.isValid(accountId)) {
+            return sendError(res, 401, 'Please sign in again.');
+        }
+        const partner = await FoodDeliveryPartner.findById(accountId);
+        if (!partner || partner.isActive === false || partner.isBlocked) {
+            return sendError(res, 401, 'Please sign in again.');
+        }
+        const status = String(partner.status || 'pending').toLowerCase();
+        if (status !== 'approved') {
+            return sendResponse(res, 200, 'Not approved yet', {
+                status,
+                rejectionReason: status === 'rejected' ? partner.rejectionReason || null : null,
+            });
+        }
+        const session = await getAuthAudience('delivery').issueSession(partner, {});
+        return sendResponse(res, 200, 'Approved', { status, ...session });
     } catch (error) {
         next(error);
     }

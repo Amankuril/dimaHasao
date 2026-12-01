@@ -328,6 +328,8 @@ export default function DeliverySignIn({ isOtpStep }) {
 
       if (data.pendingApproval === true) {
         clearPhoneKeys();
+        if (data.pendingTicket) sessionStore.setItem('delivery_pendingTicket', data.pendingTicket);
+        else sessionStore.removeItem('delivery_pendingTicket');
         const digits = String(phoneVal || '').replace(/\D/g, '').slice(-10);
         setLoading(false);
         finalizeDeliveryPendingSubmission(digits, {
@@ -343,6 +345,8 @@ export default function DeliverySignIn({ isOtpStep }) {
       if (data.nextStep === 'onboarding') {
         clearPhoneKeys();
         sessionStore.setItem('deliveryNeedsRegistration', 'true');
+        // Proof of this OTP for /register, which then returns a pending ticket.
+        if (data.signupToken) sessionStore.setItem('delivery_signupToken', data.signupToken);
         const digits = String(phoneVal || '').replace(/\D/g, '');
         sessionStore.setItem('deliverySignupDetails', JSON.stringify({ name: '', phone: digits.slice(-10), countryCode: '+91' }));
         router.replace('/food/delivery/signup/details');
@@ -477,7 +481,7 @@ export default function DeliverySignIn({ isOtpStep }) {
         style={[styles.float, { bottom: insets.bottom + vh * 0.5 * 0.06, right: vw * 0.05, width: vh * 0.18, height: vh * 0.18 }, float2]}
       />
 
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.flex} behavior="padding">
         <ScrollView
           contentContainerStyle={[
             styles.main,

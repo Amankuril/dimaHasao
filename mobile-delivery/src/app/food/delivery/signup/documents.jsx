@@ -121,6 +121,8 @@ export default function SignupStep2() {
       formData.append('fcmToken', fcmToken);
       formData.append('platform', platform);
     }
+    const signupToken = sessionStore.getItem('delivery_signupToken');
+    if (signupToken) formData.append('signupToken', signupToken);
 
     const hasDeliveryAuth = localStore.getItem('delivery_authenticated') === 'true' && Boolean(getAuthToken());
     const shouldRegister = sessionStore.getItem('deliveryNeedsRegistration') === 'true' || !hasDeliveryAuth;
@@ -135,6 +137,9 @@ export default function SignupStep2() {
         clearSignupDocuments();
         if (shouldRegister) {
           sessionStore.removeItem('deliveryNeedsRegistration');
+          sessionStore.removeItem('delivery_signupToken');
+          const pendingTicket = response?.data?.data?.pendingTicket;
+          if (pendingTicket) sessionStore.setItem('delivery_pendingTicket', pendingTicket);
           finalizeDeliveryPendingSubmission(phone, { fcmToken, platform });
         } else {
           toast.success('Profile submitted. Waiting for admin approval.');

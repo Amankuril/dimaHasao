@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Notifications from 'expo-notifications';
@@ -9,6 +9,7 @@ import { Button, Card, StatusBadge } from '../../../components/ds';
 import { ShrinkIcon } from '../../../components/kit';
 import { persistModuleFcmToken, persistPendingModuleFcmToken, syncPendingPartnerFcmQuick } from '../../../delivery/push';
 import { getAuthToken } from '../../../api/client';
+import { deliveryApi } from '../../../api/delivery';
 import { sessionStore } from '../../../lib/storage';
 import { color, radii, space, tone, type } from '../../../theme';
 
@@ -24,7 +25,7 @@ import { color, radii, space, tone, type } from '../../../theme';
 export default function VerificationPending() {
   const params = useLocalSearchParams();
   const insets = useSafeAreaInsets();
-  const { clearSession } = useAuth();
+  const { clearSession, login } = useAuth();
 
   const localStatus = params.isRejected ? 'rejected' : sessionStore.getItem('delivery_pendingStatus') || 'pending';
   const localMessage = params.message || sessionStore.getItem('delivery_pendingMessage') || '';
@@ -57,6 +58,50 @@ export default function VerificationPending() {
       cancelled = true;
     };
   }, [pendingPhone]);
+
+  // Watch for the admin's decision: open the dashboard on approval, no second sign-in.
+  useEffect(() => {
+    const ticket = sessionStore.getItem('delivery_pendingTicket');
+    if (!ticket || isRejected) return undefined;
+    let stopped = false;
+    let busy = false;
+    const check = async () => {
+      if (stopped || busy) return;
+      busy = true;
+      try {
+        const res = await deliveryApi.pendingSession(ticket);
+        const data = res?.data?.data || {};
+        if (stopped) return;
+        if (data.status === 'approved' && data.accessToken && data.user) {
+          stopped = true;
+          await login(data.accessToken, data.user, data.refreshToken || null);
+          clearPendingState();
+          sessionStore.removeItem('delivery_pendingTicket');
+          persistModuleFcmToken('delivery').catch(() => {});
+          router.replace('/food/delivery');
+        } else if (data.status === 'rejected') {
+          stopped = true;
+          sessionStore.setItem('delivery_pendingStatus', 'rejected');
+          if (data.rejectionReason) sessionStore.setItem('delivery_pendingRejectionReason', data.rejectionReason);
+          router.replace({ pathname: '/food/delivery/pending-verification', params: { phone: pendingPhone, isRejected: '1', ...(data.rejectionReason ? { rejectionReason: data.rejectionReason } : {}) } });
+        }
+      } catch {
+        // offline or the ticket expired: the partner can still sign in again
+      } finally {
+        busy = false;
+      }
+    };
+    check();
+    const timer = setInterval(check, 20000);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') check();
+    });
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [isRejected, login, pendingPhone]);
 
   const handleEnablePush = async () => {
     if (!pendingPhone || enablingPush) return;

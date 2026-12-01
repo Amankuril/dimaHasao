@@ -4,6 +4,7 @@ import { Camera, CheckCircle2, ChefHat, ChevronDown, ChevronUp, Image as ImageIc
 import { ActionSlider } from '../ActionSlider';
 import TripSheet from './TripSheet';
 import { uploadApi } from '../../../api/delivery';
+import { mediaUrl } from '../../../api/client';
 import { formatTripDistanceKm } from '../../../delivery/hooks/useProximityCheck';
 import { showUserFacingApiError } from '../../../lib/apiError';
 import { openCamera, openGallery } from '../../../lib/images';
@@ -71,13 +72,16 @@ export function PickupActionModal({ order, status, distanceToTarget, eta, onReac
   const restaurantPhone = order.restaurantPhone || order.restaurant_phone || restaurant.primaryContactNumber || restaurant.ownerPhone || restaurant.phone || '';
   const restaurantCoords = order.restaurantLocation || null;
   const items = order.items || [];
-  const restaurantLogo =
+  // Stored as /uploads/… paths: resolve against the API origin, or Image shows nothing.
+  const restaurantLogo = mediaUrl(
     order.restaurantImage ||
     restaurant.profileImage ||
     restaurant.logo ||
     order.restaurant?.logo ||
     order.restaurant?.profileImage ||
-    'https://cdn-icons-png.flaticon.com/512/3170/3170733.png';
+    '',
+  );
+  const [logoBroken, setLogoBroken] = useState(false);
   const customerName = order.customerName || order.userId?.name || order.user?.name || order.deliveryAddress?.fullName || order.deliveryAddress?.name || 'Customer';
   const customerPhone = order.customerPhone || order.userPhone || order.userId?.phone || order.user?.phone || order.deliveryAddress?.phone || '';
   const customerAddress =
@@ -133,7 +137,11 @@ export function PickupActionModal({ order, status, distanceToTarget, eta, onReac
 
       <View style={styles.party}>
         <View style={styles.logo}>
-          <Image source={{ uri: restaurantLogo }} style={styles.logoImg} resizeMode="cover" />
+          {restaurantLogo && !logoBroken ? (
+            <Image key={restaurantLogo} source={{ uri: restaurantLogo }} onError={() => setLogoBroken(true)} style={styles.logoImg} resizeMode="cover" />
+          ) : (
+            <ChefHat size={22} color={color.primary} />
+          )}
         </View>
         <View style={styles.partyText}>
           <View style={styles.kickerRow}>

@@ -149,6 +149,8 @@ export const deliveryApi = {
     const fcmToken = localStore.getItem('fcm_registered_token_delivery');
     return authApi.logout(refreshToken, fcmToken);
   },
+  /** Pending ticket -> { status } while under review, or the session once approved. */
+  pendingSession: (ticket) => api.post('/food/delivery/pending-session', { ticket }),
   register: (formData) =>
     requireForm(formData, 'FormData with details and document files is required') ||
     api.post('/food/delivery/register', formData),

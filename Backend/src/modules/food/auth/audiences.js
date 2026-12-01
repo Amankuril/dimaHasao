@@ -22,6 +22,7 @@ import { creditSignupReferral } from '../../../core/referrals/signupReferral.ser
 import { ensureReferralCode } from '../../../core/referrals/referralCode.js';
 import { config } from '../../../config/env.js';
 import { logger } from '../../../utils/logger.js';
+import { issuePendingTicket } from '../../../core/auth/pendingTicket.js';
 
 // Mirrors the role strings auth.service.js signs into tokens; the shared
 // constants module is empty, so these are kept in step with it by hand.
@@ -226,6 +227,8 @@ export const registerFoodAuthAudiences = () => {
                 const isRejected = partner.status === 'rejected';
                 return {
                     pendingApproval: true,
+                    // Lets the pending screen open the dashboard on approval without another OTP.
+                    pendingTicket: isRejected ? null : issuePendingTicket('delivery', partner._id),
                     isRejected,
                     rejectionReason: isRejected ? partner.rejectionReason || null : null,
                     message: isRejected

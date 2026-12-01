@@ -34,7 +34,7 @@ const issueSignupTicket = (phone, audienceKey) =>
         expiresIn: SIGNUP_TICKET_TTL,
     });
 
-const readSignupTicket = (ticket) => {
+export const readSignupTicket = (ticket) => {
     try {
         const decoded = jwt.verify(String(ticket || ''), config.jwtAccessSecret);
         return decoded?.purpose === 'signup' ? decoded : null;
