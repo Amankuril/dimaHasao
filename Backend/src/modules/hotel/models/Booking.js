@@ -26,6 +26,8 @@ const bookingSchema = new mongoose.Schema({
     required: true,
     unique: true
   },
+  // The long BK-… reference, kept when scripts/hotel-short-booking-ids.js renames a booking.
+  legacyBookingId: { type: String, default: undefined },
 
   // PROPERTY
   propertyId: {
@@ -87,6 +89,16 @@ const bookingSchema = new mongoose.Schema({
     }
   ],
 
+  // Rooms (or units) booked. Only nightlyBreakdown[].units carried this before,
+  // so screens printed a fixed "1 room"; older bookings fall back to that.
+  rooms: { type: Number, default: 1, min: 1 },
+
+  // Wallets move once, when the stay is over (services/staySettlement.service.js).
+  // Unset on bookings made before that: they settled at booking time.
+  settleAtCheckout: { type: Boolean, default: false },
+  walletSettledAt: { type: Date, default: null },
+  walletSettlement: { type: String, enum: ['checkout', 'auto', 'no_show', 'admin', null], default: null },
+
   extraAdultPrice: { type: Number, default: 0 },
   extraChildPrice: { type: Number, default: 0 },
 
@@ -114,7 +126,7 @@ const bookingSchema = new mongoose.Schema({
   // BOOKING STATUS
   bookingStatus: {
     type: String,
-    enum: ["pending", "awaiting_payment", "confirmed", "checked_in", "checked_out", "cancelled", "no_show", "rejected", "completed"],
+    enum: ["pending", "awaiting_payment", "payment_expired", "confirmed", "checked_in", "checked_out", "cancelled", "no_show", "rejected", "completed"],
     default: "pending"
   },
 

@@ -15,11 +15,27 @@ import Wallet from '../models/Wallet.js';
 import Transaction from '../models/Transaction.js';
 import Offer from '../models/Offer.js';
 import { findPlatformAdmin } from '../models/Admin.js';
+import { notifyHotelAdmins } from './adminBell.js';
 import emailService from './emailService.js';
 import notificationService from './notificationService.js';
 import referralService from './referralService.js';
 import smsService from '../utils/smsService.js';
 import { getRazorpayClient } from '../../../core/payments/razorpay.service.js';
+import RoomType from '../models/RoomType.js';
+import { claimAvailability } from './bookingPricing.service.js';
+
+
+// #82: a line in the hotel admin bell for every confirmed booking.
+const bellNewBooking = (booking, property) => {
+  const rooms = Number(booking.rooms || booking.nightlyBreakdown?.[0]?.units || 1);
+  const nights = Number(booking.totalNights || 0);
+  void notifyHotelAdmins({
+    title: 'New booking',
+    body: `${property?.propertyName || 'A property'}: ${rooms} ${rooms === 1 ? 'room' : 'rooms'} × ${nights} ${nights === 1 ? 'night' : 'nights'}, ₹${Math.round(Number(booking.totalAmount) || 0).toLocaleString('en-IN')} (${booking.paymentMethod === 'pay_at_hotel' ? 'pay at hotel' : 'paid online'}).`,
+    type: 'new_booking',
+    data: { bookingId: String(booking._id), link: `/hotel/admin/bookings/${booking._id}` },
+  });
+};
 
 /** Statuses in which a captured payment may still confirm the stay. */
 export const PAYABLE_BOOKING_STATUSES = ['pending', 'awaiting_payment', 'confirmed'];
@@ -45,7 +61,10 @@ const creditPartnerAndAdmin = async (booking) => {
   try {
     const commission = booking.adminCommission || 0;
     const taxes = booking.taxes || 0;
-    const totalAdminCredit = commission + taxes;
+    // The platform pays for its coupons now (the hotel earns on the full stay),
+    // so its share is commission + tax less the discount it gave away.
+    const couponCost = Math.max(0, Number(booking.discount ?? booking.couponDiscount ?? 0) || 0);
+    const totalAdminCredit = Math.max(0, commission + taxes - couponCost);
     if (totalAdminCredit > 0) {
       // The wallet needs an owner id; the admin lives in the platform admin
       // collection (looking among hotel users never matched).
@@ -53,7 +72,7 @@ const creditPartnerAndAdmin = async (booking) => {
       if (adminUser) {
         let adminWallet = await Wallet.findOne({ role: 'admin' });
         if (!adminWallet) adminWallet = await Wallet.create({ partnerId: adminUser._id, role: 'admin', balance: 0 });
-        await adminWallet.credit(totalAdminCredit, `Commission (₹${commission}) & Tax (₹${taxes}) for Booking #${booking.bookingId}`, booking.bookingId, 'commission_tax');
+        await adminWallet.credit(totalAdminCredit, `Commission (₹${commission}) & Tax (₹${taxes})${couponCost ? ` less coupon (₹${couponCost})` : ''} for Booking #${booking.bookingId}`, booking.bookingId, 'commission_tax');
         console.log(`[Payment] Credited ₹${totalAdminCredit} (Comm: ${commission}, Tax: ${taxes}) to Admin Wallet`);
       } else {
         console.warn('⚠️ No Admin user found. Cannot credit commission/tax.');
@@ -66,6 +85,7 @@ const notifyConfirmed = async (populatedBooking) => {
   try {
     const user = populatedBooking.userId;
     const property = populatedBooking.propertyId;
+    bellNewBooking(populatedBooking, property);
 
     if (user && user.email) {
       emailService.sendBookingConfirmationEmail(user, populatedBooking).catch((err) => console.error('Email trigger failed:', err));
@@ -73,19 +93,19 @@ const notifyConfirmed = async (populatedBooking) => {
     if (user) {
       notificationService.sendToUser(user._id, {
         title: 'Booking Confirmed!',
-        body: `You are going to ${property?.name || 'Hotel'}.`,
+        body: `You are going to ${property?.propertyName || 'your stay'}.`,
       }, { type: 'booking', bookingId: populatedBooking._id }, 'user').catch((err) => console.error('User Push failed:', err));
     }
     if (property && property.partnerId) {
       notificationService.sendToUser(property.partnerId, {
         title: 'New Booking Alert!',
-        body: `1 Night, ${populatedBooking.guests?.adults} Guests. Check App.`,
+        body: `${populatedBooking.totalNights} night${populatedBooking.totalNights === 1 ? '' : 's'}, ${populatedBooking.guests?.adults} guest${populatedBooking.guests?.adults === 1 ? '' : 's'} at ${property.propertyName || 'your property'}. Booking ${populatedBooking.bookingId}.`,
       }, { type: 'new_booking', bookingId: populatedBooking._id }, 'partner').catch((err) => console.error('Partner Push failed:', err));
 
       const PartnerModel = mongoose.model('Partner');
       const partnerUser = await PartnerModel.findById(property.partnerId);
       if (partnerUser && partnerUser.phone) {
-        smsService.sendSMS(partnerUser.phone, `New Booking Alert! Booking #${populatedBooking.bookingId} at ${property.name}. Check App for details.`)
+        smsService.sendSMS(partnerUser.phone, `New Booking Alert! Booking #${populatedBooking.bookingId} at ${property.propertyName || 'your property'}. Check App for details.`)
           .catch((err) => console.error('Partner SMS failed:', err));
       }
     }
@@ -124,6 +144,9 @@ export const settleBookingPayment = async ({ bookingId, paymentId }) => {
       return { outcome: 'already_paid', booking: await populateForConfirmation(bookingId) };
     }
     if (current.paymentStatus === 'paid') return { outcome: 'paid_other', booking: current };
+    if (current.bookingStatus === 'payment_expired') {
+      return settleLatePayment({ bookingId, paymentId });
+    }
     console.error(`[Payment] Captured ${paymentId} for booking ${bookingId} in status ${current.bookingStatus}; needs a refund`);
     return { outcome: 'not_payable', booking: current };
   }
@@ -135,10 +158,52 @@ export const settleBookingPayment = async ({ bookingId, paymentId }) => {
       .catch((e) => console.error('Offer usage update failed:', e.message));
   }
 
-  await creditPartnerAndAdmin(claimed);
+  // Bookings made since check-out settlement move their wallets then, not on payment.
+  if (!claimed.settleAtCheckout) await creditPartnerAndAdmin(claimed);
   const populated = await populateForConfirmation(claimed._id);
   await notifyConfirmed(populated);
   return { outcome: 'confirmed', booking: populated };
+};
+
+/**
+ * A payment that arrived after the booking's 10-minute hold ran out
+ * (services/bookingHold.service.js). If the room is still free the booking is
+ * revived and confirmed as usual; otherwise the payment goes straight back to
+ * the guest, instead of the old "contact support".
+ */
+const settleLatePayment = async ({ bookingId, paymentId }) => {
+  const booking = await Booking.findById(bookingId);
+  const walletPartRefunded = await Transaction.exists({ reference: booking.bookingId, type: 'credit', category: 'refund' });
+  if (!walletPartRefunded) {
+    const roomType = await RoomType.findById(booking.roomTypeId);
+    const units = Number(booking.rooms || booking.nightlyBreakdown?.[0]?.units || 1);
+    const claim = roomType
+      ? await claimAvailability({
+          propertyId: booking.propertyId,
+          roomTypeId: booking.roomTypeId,
+          checkIn: new Date(booking.checkInDate),
+          checkOut: new Date(booking.checkOutDate),
+          units,
+          roomType,
+          referenceId: booking._id,
+        })
+      : { ok: false };
+    if (claim.ok) {
+      const revived = await Booking.findOneAndUpdate(
+        { _id: bookingId, bookingStatus: 'payment_expired' },
+        { $set: { bookingStatus: 'awaiting_payment' }, $unset: { cancellationReason: 1, cancelledAt: 1 } },
+      );
+      if (revived) return settleBookingPayment({ bookingId, paymentId });
+    }
+  }
+  try {
+    await getRazorpayClient().payments.refund(paymentId, { notes: { reason: 'Room no longer held', bookingId: String(bookingId) } });
+    await Booking.updateOne({ _id: bookingId, bookingStatus: 'payment_expired' }, { $set: { paymentStatus: 'refunded', paymentId } });
+    console.warn(`[Payment] Late payment ${paymentId} for expired booking ${booking.bookingId} refunded`);
+  } catch (err) {
+    console.error(`[Payment] Late payment ${paymentId} for expired booking ${booking.bookingId} NOT refunded:`, err?.message || err);
+  }
+  return { outcome: 'not_payable', booking: await Booking.findById(bookingId).select('paymentStatus paymentId bookingStatus') };
 };
 
 /**

@@ -658,72 +658,56 @@ export const getWalletStats = async (req, res) => {
       });
     }
 
-    // PARTNER Role: Calculate stats EXCLUSIVELY from Transaction history
+    /*
+     * PARTNER: earnings come from the bookings, not the wallet ledger.
+     *
+     * These read only `booking_payment` wallet credits, which a pay-at-hotel
+     * stay never writes (the hotel takes the cash; its wallet only ever saw the
+     * commission go out), so for most hotels every figure stayed at ₹0.
+     * A stay earns its stored partnerPayout once it is over (checked out, or
+     * settled at check-out); upcoming and in-house stays are "pending
+     * clearance". Cancelled, rejected and no-show bookings earn nothing.
+     */
     const startOfMonth = new Date();
     startOfMonth.setDate(1);
     startOfMonth.setHours(0, 0, 0, 0);
 
-    const statsData = await Transaction.aggregate([
-      {
-        $match: {
-          walletId: wallet._id
-        }
-      },
-      {
-        $facet: {
-          totalEarnings: [
-            {
-              $match: {
-                type: 'credit',
-                category: 'booking_payment',
-                status: 'completed'
-              }
-            },
-            { $group: { _id: null, total: { $sum: '$amount' } } }
-          ],
-          thisMonthEarnings: [
-            {
-              $match: {
-                type: 'credit',
-                category: 'booking_payment',
-                status: 'completed',
-                createdAt: { $gte: startOfMonth }
-              }
-            },
-            { $group: { _id: null, total: { $sum: '$amount' } } }
-          ],
-          totalWithdrawals: [
-            {
-              $match: {
-                type: 'debit',
-                category: 'withdrawal',
-                status: 'completed'
-              }
-            },
-            { $group: { _id: null, total: { $sum: '$amount' } } }
-          ],
-          pendingClearance: [
-            {
-              $match: {
-                status: 'pending'
-              }
-            },
-            { $group: { _id: null, total: { $sum: '$amount' } } }
-          ],
-          txCount: [
-            { $count: 'count' }
-          ]
-        }
-      }
+    const propertyIds = (await Property.find({ partnerId: targetUserId }).select('_id').lean()).map((p) => p._id);
+    // Online bookings only count once paid; pay-at-hotel ones are paid at the desk.
+    const payable = { $or: [{ paymentMethod: 'pay_at_hotel' }, { paymentStatus: 'paid' }] };
+    const earnedMatch = {
+      propertyId: { $in: propertyIds },
+      ...payable,
+      $and: [{ $or: [
+        { bookingStatus: { $in: ['checked_out', 'completed'] } },
+        { walletSettledAt: { $ne: null }, walletSettlement: { $ne: 'no_show' } },
+      ] }],
+    };
+    const [earned, pending, withdrawalAgg, transactionCount] = await Promise.all([
+      Booking.aggregate([
+        { $match: earnedMatch },
+        { $addFields: { earnedAt: { $ifNull: ['$walletSettledAt', { $ifNull: ['$checkOutDate', '$updatedAt'] }] } } },
+        { $group: {
+          _id: null,
+          total: { $sum: { $ifNull: ['$partnerPayout', 0] } },
+          month: { $sum: { $cond: [{ $gte: ['$earnedAt', startOfMonth] }, { $ifNull: ['$partnerPayout', 0] }, 0] } },
+        } },
+      ]),
+      Booking.aggregate([
+        { $match: { propertyId: { $in: propertyIds }, ...payable, bookingStatus: { $in: ['confirmed', 'checked_in'] }, walletSettledAt: null } },
+        { $group: { _id: null, total: { $sum: { $ifNull: ['$partnerPayout', 0] } } } },
+      ]),
+      Transaction.aggregate([
+        { $match: { walletId: wallet._id, type: 'debit', category: 'withdrawal', status: 'completed' } },
+        { $group: { _id: null, total: { $sum: '$amount' } } },
+      ]),
+      Transaction.countDocuments({ walletId: wallet._id }),
     ]);
 
-    const result = statsData[0];
-
-    const totalEarnings = result.totalEarnings[0]?.total || 0;
-    const thisMonthEarnings = result.thisMonthEarnings[0]?.total || 0;
-    const totalWithdrawals = result.totalWithdrawals[0]?.total || 0;
-    const pendingClearance = result.pendingClearance[0]?.total || 0;
-    const transactionCount = result.txCount[0]?.count || 0;
+    const totalEarnings = earned[0]?.total || 0;
+    const thisMonthEarnings = earned[0]?.month || 0;
+    const totalWithdrawals = withdrawalAgg[0]?.total || 0;
+    const pendingClearance = pending[0]?.total || 0;
 
     res.json({
       success: true,

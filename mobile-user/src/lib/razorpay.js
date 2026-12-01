@@ -27,6 +27,8 @@ export async function initRazorpayPayment(options) {
     notes: options.notes || {},
     theme: { color: options.themeColor || '#E23744' },
     retry: { enabled: false },
+    // Seconds before checkout closes itself (Razorpay's `timeout`), e.g. when a held room is released.
+    ...(Number(options.timeout) > 0 ? { timeout: Math.floor(Number(options.timeout)) } : {}),
   };
   subs.forEach((fn) => fn({ checkout, handler: options.handler, onError: options.onError, onClose: options.onClose }));
 }

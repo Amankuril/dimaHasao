@@ -25,6 +25,23 @@ import notificationService from '../services/notificationService.js';
 import referralService from '../services/referralService.js';
 import User from '../models/User.js';
 import { findPlatformAdmin } from '../models/Admin.js';
+import { notifyHotelAdmins } from '../services/adminBell.js';
+import { hasMovedMoney, settleStay } from '../services/staySettlement.service.js';
+import { releaseHold, HOLD_MINUTES } from '../services/bookingHold.service.js';
+import { uniqueBookingRef } from '../utils/bookingRef.js';
+
+
+// #82: a line in the hotel admin bell for every confirmed booking.
+const bellNewBooking = (booking, property) => {
+  const rooms = Number(booking.rooms || booking.nightlyBreakdown?.[0]?.units || 1);
+  const nights = Number(booking.totalNights || 0);
+  void notifyHotelAdmins({
+    title: 'New booking',
+    body: `${property?.propertyName || 'A property'}: ${rooms} ${rooms === 1 ? 'room' : 'rooms'} × ${nights} ${nights === 1 ? 'night' : 'nights'}, ₹${Math.round(Number(booking.totalAmount) || 0).toLocaleString('en-IN')} (${booking.paymentMethod === 'pay_at_hotel' ? 'pay at hotel' : 'paid online'}).`,
+    type: 'new_booking',
+    data: { bookingId: String(booking._id), link: `/hotel/admin/bookings/${booking._id}` },
+  });
+};
 
 // Helper: Trigger Notifications
 const triggerBookingNotifications = async (booking) => {
@@ -37,6 +54,8 @@ const triggerBookingNotifications = async (booking) => {
 
     const user = fullBooking.userId;
     const property = fullBooking.propertyId;
+
+    bellNewBooking(fullBooking, property);
 
     // 1. User Email
     if (user && user.email) {
@@ -120,6 +139,9 @@ export const getBookingQuote = async (req, res) => {
         baseAmount: quote.baseAmount,
         nightlyBreakdown: quote.nightlyBreakdown,
         extraCharges: quote.extraCharges,
+        // The split, so the guest sees what the extra adults and the children cost.
+        extraAdultCharges: quote.extraAdultPrice,
+        extraChildCharges: quote.extraChildPrice,
         grossAmount: quote.grossAmount,
         taxRate: quote.gstRate,
         taxes: quote.taxes,
@@ -262,7 +284,7 @@ export const createBooking = async (req, res) => {
     }
     heldLedgerId = claim.ledgerId;
 
-    const bookingId = `BK-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const bookingId = await uniqueBookingRef(Booking);
 
     /*
      * Which model the booking's `userId` points at.
@@ -285,6 +307,8 @@ export const createBooking = async (req, res) => {
       propertyType: property.propertyType.toLowerCase(),
       roomTypeId,
       bookingUnit: bookingUnit || 'room',
+      rooms: units || 1,
+      settleAtCheckout: true,
       checkInDate,
       checkOutDate,
       totalNights,
@@ -358,55 +382,8 @@ export const createBooking = async (req, res) => {
       if (gatewayAmount <= 0) {
         booking.paymentStatus = 'paid';
 
-        // --- DISTRIBUTE TO PARTNER & ADMIN (Immediate Settlement for Wallet Payment) ---
-
-        // 1. Credit Partner
-        if (partnerPayout > 0 && property.partnerId) {
-          let partnerWallet = await Wallet.findOne({ partnerId: property.partnerId, role: 'partner' });
-          if (!partnerWallet) {
-            // Auto-create if missing (Safe-guard)
-            partnerWallet = await Wallet.create({
-              partnerId: property.partnerId,
-              role: 'partner',
-              balance: 0
-            });
-          }
-
-          await partnerWallet.credit(partnerPayout, `Payment for Booking #${bookingId}`, bookingId, 'booking_payment');
-
-          // NOTIFICATION: Wallet Credit
-          notificationService.sendToUser(property.partnerId, {
-            title: 'Wallet Credited',
-            body: `Wallet Credited: ₹${partnerPayout} for Booking #${bookingId}`
-          }, { type: 'wallet_credit', bookingId: booking._id }, 'partner').catch(e => console.error(e));
-        }
-
-        // 2. Credit Admin (Commission + Tax)
-        const totalAdminCredit = (adminCommission || 0) + (taxes || 0);
-        if (totalAdminCredit > 0) {
-          // Find Admin Wallet (assuming single admin wallet or specific logic)
-          let adminWallet = await Wallet.findOne({ role: 'admin' });
-
-          // If no admin wallet exists, we might need to find an admin user to create one
-          if (!adminWallet) {
-            // Looked for an admin among hotel *users* before, whose role is
-            // 'user' — so it never matched, the admin wallet was never created,
-            // and commission + tax went uncredited. The admin lives in the
-            // platform admin collection.
-            const adminUser = await findPlatformAdmin();
-            if (adminUser) {
-              adminWallet = await Wallet.create({
-                partnerId: adminUser._id,
-                role: 'admin',
-                balance: 0
-              });
-            }
-          }
-
-          if (adminWallet) {
-            await adminWallet.credit(totalAdminCredit, `Commission & Tax for Booking #${bookingId}`, bookingId, 'commission_tax');
-          }
-        }
+        // The hotel's payout and the platform's share move at check-out
+        // (services/staySettlement.service.js), not now.
 
         // REFERRAL: Trigger Referral Reward (Immediate Wallet Payment)
         referralService.processBookingCompletion(req.user._id, booking._id).catch(e => console.error('Referral Trigger Error (Wallet):', e));
@@ -450,6 +427,8 @@ export const createBooking = async (req, res) => {
           };
 
           razorpayOrder = await instance.orders.create(options);
+          // The checkout closes itself before the room's hold runs out.
+          razorpayOrder.holdSeconds = HOLD_MINUTES * 60;
 
           // Set status to awaiting_payment so it doesn't show in user's list until paid
           booking.bookingStatus = 'awaiting_payment';
@@ -466,56 +445,10 @@ export const createBooking = async (req, res) => {
       }
     }
 
-    // Handle Pay at Hotel (Partner Deduction)
-    if (paymentMethod === 'pay_at_hotel') {
-      const deductionAmount = (taxes || 0) + (adminCommission || 0);
-
-      if (deductionAmount > 0 && property.partnerId) {
-        // 1. Debit Partner
-        let partnerWallet = await Wallet.findOne({ partnerId: property.partnerId, role: 'partner' });
-        if (!partnerWallet) {
-          partnerWallet = await Wallet.create({
-            partnerId: property.partnerId,
-            role: 'partner',
-            balance: 0
-          });
-        }
-
-        // Check balance (Optional: enforce positive balance?)
-        // We will proceed with debit, which might throw if insufficient balance 
-        // depending on Wallet implementation. 
-        // If we want to allow overdraft, we should check Wallet.js.
-        // Assuming standard debit for now.
-        try {
-          await partnerWallet.debit(deductionAmount, `Commission & Tax for Booking #${bookingId}`, bookingId, 'commission_deduction');
-
-          // 2. Credit Admin
-          let adminWallet = await Wallet.findOne({ role: 'admin' });
-          if (!adminWallet) {
-            // Looked for an admin among hotel *users* before, whose role is
-            // 'user' — so it never matched, the admin wallet was never created,
-            // and commission + tax went uncredited. The admin lives in the
-            // platform admin collection.
-            const adminUser = await findPlatformAdmin();
-            if (adminUser) {
-              adminWallet = await Wallet.create({
-                partnerId: adminUser._id,
-                role: 'admin',
-                balance: 0
-              });
-            }
-          }
-
-          if (adminWallet) {
-            await adminWallet.credit(deductionAmount, `Commission & Tax for Booking #${bookingId}`, bookingId, 'commission_tax');
-          }
-        } catch (err) {
-          console.error("Pay at Hotel Wallet Deduction Failed:", err.message);
-          // Optionally: revert booking? Or just log? 
-          // For now, we log.
-        }
-      }
-    }
+    // Pay at hotel: the commission + GST the hotel owes is settled from its
+    // wallet at check-out (services/staySettlement.service.js). Deducting it
+    // here, then refunding it on every cancellation, filled the hotel's wallet
+    // with entries for stays that never happened.
 
     await booking.save();
     bookingSaved = true;
@@ -558,6 +491,23 @@ export const createBooking = async (req, res) => {
     const status = error.statusCode || 500;
     if (status === 500) console.error('Create Booking Error:', error);
     res.status(status).json({ message: error.message || 'Server error creating booking' });
+  }
+};
+
+/**
+ * POST /bookings/:id/release-hold — the guest closed the payment sheet.
+ * Frees the room now rather than when the hold times out.
+ */
+export const releaseBookingHold = async (req, res) => {
+  try {
+    const booking = await Booking.findById(req.params.id).select('userId bookingStatus');
+    if (!booking || String(booking.userId) !== String(req.user._id)) {
+      return res.status(404).json({ message: 'Booking not found' });
+    }
+    const released = await releaseHold(booking._id, 'Payment cancelled by guest');
+    res.json({ success: true, released });
+  } catch (e) {
+    res.status(500).json({ message: e.message });
   }
 };
 
@@ -622,7 +572,8 @@ export const getPartnerBookings = async (req, res) => {
 
     // 2. Find bookings for these properties
     const { status } = req.query;
-    const query = { propertyId: { $in: propertyIds } };
+    // Unpaid online holds aren't bookings yet (see services/bookingHold.service.js).
+    const query = { propertyId: { $in: propertyIds }, bookingStatus: { $nin: ['awaiting_payment', 'payment_expired'] } };
 
     if (status) {
       if (status === 'upcoming') {
@@ -747,7 +698,8 @@ export const cancelBooking = async (req, res) => {
       // Fetch full booking for partnerId
       const fullBooking = await Booking.findById(booking._id).populate('propertyId').populate('userId');
 
-      if (refundAmount > 0 && fullBooking.propertyId && fullBooking.propertyId.partnerId) {
+      // Only bookings that were charged at booking time have something to give back.
+      if (hasMovedMoney(booking) && refundAmount > 0 && fullBooking.propertyId && fullBooking.propertyId.partnerId) {
         const partnerWallet = await Wallet.findOne({ partnerId: fullBooking.propertyId.partnerId, role: 'partner' });
         const adminWallet = await Wallet.findOne({ role: 'admin' });
 
@@ -833,7 +785,7 @@ export const cancelBooking = async (req, res) => {
     // wasPaid, not the live status: a gateway refund above has already moved
     // it to 'refunded', which skipped both reversals and left the partner and
     // admin holding money the guest got back.
-    if (booking.partnerPayout > 0 && wasPaid) {
+    if (booking.partnerPayout > 0 && wasPaid && hasMovedMoney(booking)) {
       const fullBooking = await Booking.findById(booking._id).populate('propertyId');
       if (fullBooking.propertyId && fullBooking.propertyId.partnerId) {
         const partnerWallet = await Wallet.findOne({ partnerId: fullBooking.propertyId.partnerId, role: 'partner' });
@@ -853,7 +805,7 @@ export const cancelBooking = async (req, res) => {
     }
 
     // 3. Deduct Admin (Commission + Tax)
-    if (wasPaid) {
+    if (wasPaid && hasMovedMoney(booking)) {
       const adminDeduction = (booking.adminCommission || 0) + (booking.taxes || 0);
       if (adminDeduction > 0) {
         const adminWallet = await Wallet.findOne({ role: 'admin' });
@@ -981,9 +933,13 @@ export const markBookingNoShow = async (req, res) => {
     booking.bookingStatus = 'no_show';
     booking.unmarkModified('bookingStatus');
 
+    // Settled at check-out: a no-show settles here instead (nothing moved yet).
+    if (booking.settleAtCheckout) {
+      await settleStay(booking._id, 'no_show');
+    }
     // REVERSE DEDUCTION (Pay At Hotel)
     // "partner ke wallet se tax and fees plus admin commission deduct hua h voh uske wallet me vps se credit ho jayega"
-    if (booking.paymentMethod === 'pay_at_hotel') {
+    else if (booking.paymentMethod === 'pay_at_hotel') {
       const refundAmount = (booking.taxes || 0) + (booking.adminCommission || 0);
 
       if (refundAmount > 0 && booking.propertyId.partnerId) {
@@ -1111,6 +1067,9 @@ export const markCheckOut = async (req, res) => {
     booking.bookingStatus = 'checked_out';
     // booking.actualCheckOutDate = new Date(); // Ideally add to schema
     await booking.save();
+
+    // The stay is over: move its money now (a no-op for bookings settled at booking time).
+    await settleStay(booking._id, 'checkout');
 
     // --- RELEASE INVENTORY (Early Checkout) ---
     try {
@@ -1246,13 +1205,25 @@ export const getPartnerRevenueReport = async (req, res) => {
       return res.status(400).json({ message: 'Invalid from/to date' });
     }
 
+    /*
+     * Bookings with real money behind them. This counted paymentStatus 'paid'
+     * only, so pay-at-hotel stays (paid at the desk, rarely marked paid in the
+     * app) never appeared, and it kept no-shows. Now: online bookings once paid;
+     * pay-at-hotel ones once the guest checked in or the hotel marked them paid.
+     * Cancelled, rejected, no-show and unpaid holds are out.
+     */
     const match = {
       propertyId: { $in: propertyIds },
-      paymentStatus: 'paid',
-      bookingStatus: { $nin: ['cancelled', 'rejected'] },
+      bookingStatus: { $in: ['confirmed', 'checked_in', 'checked_out', 'completed'] },
+      $or: [
+        { paymentStatus: 'paid' },
+        { paymentMethod: 'pay_at_hotel', bookingStatus: { $in: ['checked_in', 'checked_out', 'completed'] } },
+      ],
       createdAt: { $gte: from, $lte: to },
     };
 
+    const atHotel = { $eq: ['$paymentMethod', 'pay_at_hotel'] };
+    // guest paid (gross) - GST + coupon (the platform pays for it) - commission = payout
     const sums = {
       bookings: { $sum: 1 },
       gross: { $sum: '$totalAmount' },
@@ -1260,6 +1231,9 @@ export const getPartnerRevenueReport = async (req, res) => {
       discount: { $sum: '$discount' },
       commission: { $sum: '$adminCommission' },
       payout: { $sum: '$partnerPayout' },
+      collectedAtHotel: { $sum: { $cond: [atHotel, '$totalAmount', 0] } },
+      paidOnline: { $sum: { $cond: [atHotel, 0, '$totalAmount'] } },
+      atHotelBookings: { $sum: { $cond: [atHotel, 1, 0] } },
     };
 
     const [totalsRows, byMonth, byProperty] = await Promise.all([
@@ -1281,7 +1255,7 @@ export const getPartnerRevenueReport = async (req, res) => {
       ]),
     ]);
 
-    const empty = { bookings: 0, gross: 0, taxes: 0, discount: 0, commission: 0, payout: 0 };
+    const empty = { bookings: 0, gross: 0, taxes: 0, discount: 0, commission: 0, payout: 0, collectedAtHotel: 0, paidOnline: 0, atHotelBookings: 0 };
     const strip = ({ _id, ...rest }) => rest;
     const nameById = new Map(properties.map((p) => [String(p._id), p.propertyName]));
 

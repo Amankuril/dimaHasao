@@ -19,6 +19,7 @@ import {
   verifyWebhookSignature,
 } from '../../../core/payments/razorpay.service.js';
 import { findPlatformAdmin } from '../models/Admin.js';
+import { hasMovedMoney } from '../services/staySettlement.service.js';
 import {
   settleBookingPayment,
   populateForConfirmation,
@@ -177,7 +178,12 @@ export const verifyPayment = async (req, res) => {
       return res.status(409).json({ message: 'This booking is already paid' });
     }
     if (outcome === 'not_payable' || outcome === 'not_found') {
-      return res.status(409).json({ message: 'This booking can no longer be confirmed. Your payment will be refunded — please contact support.' });
+      const refunded = booking?.paymentStatus === 'refunded';
+      return res.status(409).json({
+        message: refunded
+          ? 'The room was released before your payment arrived, so your payment has been refunded. It usually reaches you in 5–7 days.'
+          : 'This booking can no longer be confirmed. Your payment will be refunded — please contact support.',
+      });
     }
 
     // 'confirmed' (this call settled it) or 'already_paid' (a replay, or the
@@ -311,7 +317,8 @@ export const processRefund = async (req, res) => {
     // Reverse what verifyPayment credited (overdraft-allowed categories, so a
     // partner who already withdrew still carries the debt).
     const partnerId = booking.propertyId?.partnerId;
-    if (booking.partnerPayout > 0 && partnerId) {
+    const moved = hasMovedMoney(booking);
+    if (moved && booking.partnerPayout > 0 && partnerId) {
       const partnerWallet = await Wallet.findOne({ partnerId, role: 'partner' });
       if (partnerWallet) {
         await partnerWallet.debit(booking.partnerPayout, `Reversal (Refund) for Booking #${booking.bookingId}`, booking.bookingId, 'refund_deduction')
@@ -319,7 +326,7 @@ export const processRefund = async (req, res) => {
       }
     }
     const adminDeduction = (booking.adminCommission || 0) + (booking.taxes || 0);
-    if (adminDeduction > 0) {
+    if (moved && adminDeduction > 0) {
       const adminWallet = await Wallet.findOne({ role: 'admin' });
       if (adminWallet) {
         await adminWallet.debit(adminDeduction, `Reversal (Refund) for Booking #${booking.bookingId}`, booking.bookingId, 'refund_deduction')

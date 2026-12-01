@@ -20,6 +20,7 @@ let socketServer = null;
 let expireOffersInterval = null;
 let fssaiExpiryInterval = null;
 let unacceptedOrdersInterval = null;
+let hotelSweepInterval = null;
 
 const gracefulShutdown = async (signal) => {
     logger.info(`${signal} received, starting graceful shutdown`);
@@ -39,6 +40,7 @@ const gracefulShutdown = async (signal) => {
             if (expireOffersInterval) clearInterval(expireOffersInterval);
             if (fssaiExpiryInterval) clearInterval(fssaiExpiryInterval);
             if (unacceptedOrdersInterval) clearInterval(unacceptedOrdersInterval);
+            if (hotelSweepInterval) clearInterval(hotelSweepInterval);
             logger.info('Graceful shutdown complete');
             process.exit(0);
         } catch (err) {
@@ -154,6 +156,22 @@ const startServer = async () => {
         };
         runUnacceptedSweep();
         unacceptedOrdersInterval = setInterval(runUnacceptedSweep, 60 * 1000);
+
+        // Hotel: free rooms held by unpaid online bookings, and settle the
+        // wallets of stays whose check-out date passed unmarked.
+        const runHotelSweep = async () => {
+            try {
+                const { expireAbandonedHolds } = await import('./src/modules/hotel/services/bookingHold.service.js');
+                const { settleDueStays } = await import('./src/modules/hotel/services/staySettlement.service.js');
+                const released = await expireAbandonedHolds();
+                const settled = await settleDueStays();
+                if (released || settled) logger.info(`Hotel sweep: ${released} hold(s) released, ${settled} stay(s) settled`);
+            } catch (err) {
+                logger.error(`Hotel sweep error: ${err.message}`);
+            }
+        };
+        runHotelSweep();
+        hotelSweepInterval = setInterval(runHotelSweep, 60 * 1000);
 
         process.on('SIGINT', () => gracefulShutdown('SIGINT'));
         process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));

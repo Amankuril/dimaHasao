@@ -10,7 +10,7 @@ import { StatusBadge } from '../../../../components/ds';
 import { Header, PatternDivider } from '../../../../components/dh/Header';
 import { DateField, Field, FormScroll, GreenButton, Panel, PanelTitle, Pulse, StateBlock, Stepper, dhs, rupees, toIso } from '../../../../components/dh/ui';
 import { useBooking } from '../../../../context/BookingContext';
-import { createHotelBooking as createHotelBookingApi, fetchHotelById, quoteStay, verifyHotelPayment } from '../../../../api/dh/hotelApi';
+import { createHotelBooking as createHotelBookingApi, fetchHotelById, fetchHotelOffers, quoteStay, releaseHotelHold, verifyHotelPayment } from '../../../../api/dh/hotelApi';
 import { initRazorpayPayment } from '../../../../lib/razorpay';
 import { color, elevation, radii, space, type } from '../../../../theme';
 
@@ -68,7 +68,10 @@ export default function HotelBookingScreen() {
   const [nights, setNights] = useState(() => clampInt(params.nights, 1, MAX_NIGHTS, 1));
   const [roomCount, setRoomCount] = useState(1);
   const [adults, setAdults] = useState(() => clampInt(params.guests, 1, 50, 2));
-  const children = 0;
+  // Children were fixed at 0, so the room's extra-child charge never applied.
+  const [children, setChildren] = useState(() => clampInt(params.children, 0, 20, 0));
+  // Offers the guest can use, listed under the promo field (tap to apply).
+  const [offers, setOffers] = useState([]);
 
   const [guestName, setGuestName] = useState('');
   const [guestPhone, setGuestPhone] = useState('');
@@ -94,6 +97,22 @@ export default function HotelBookingScreen() {
   const maxRooms = Math.max(1, Number(selectedRoom?.availableRooms) || 10);
   const adultsPerRoom = Number(selectedRoom?.maxAdults) || 0;
   const maxAdults = adultsPerRoom > 0 ? adultsPerRoom * roomCount : 50;
+  // Children are capped only when the room gives a figure (as on the server).
+  const childrenPerRoom = Number(selectedRoom?.maxChildren) || 0;
+  const maxChildren = childrenPerRoom > 0 ? childrenPerRoom * roomCount : 10;
+  useEffect(() => {
+    setChildren((c) => Math.min(c, maxChildren));
+  }, [maxChildren]);
+
+  useEffect(() => {
+    let alive = true;
+    fetchHotelOffers()
+      .then((list) => alive && setOffers(list))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
   // When the room loads, book enough rooms for the party carried over from
   // the list (e.g. 4 guests in 2-adult rooms -> 2 rooms), within inventory.
   useEffect(() => {
@@ -266,6 +285,8 @@ export default function HotelBookingScreen() {
         name: 'Dima Hasao Stays',
         description: `${hotel.name} — ${selectedRoom.name}`,
         themeColor: '#0a4d2b',
+        // The room is held only while paying; checkout closes when the hold ends.
+        timeout: created.order.holdSeconds || 600,
         prefill: { name: guestName, email: guestEmail, contact: guestPhone },
         notes: { bookingId: booking.bookingId },
         handler: async (response) => {
@@ -283,13 +304,16 @@ export default function HotelBookingScreen() {
             setSubmitting(false);
           }
         },
+        // No payment, no booking: the room goes back on sale straight away.
         onError: (error) => {
           setSubmitting(false);
-          showToast(error?.description || 'Payment failed. Your booking is saved as unpaid.');
+          releaseHotelHold(booking._id);
+          showToast(`${error?.description || 'Payment failed'}. No booking was made and nothing was charged.`);
         },
         onClose: () => {
           setSubmitting(false);
-          showToast('Payment cancelled. Your booking is saved as unpaid.');
+          releaseHotelHold(booking._id);
+          showToast('Payment not completed. No booking was made.');
         },
       });
     } catch (error) {
@@ -369,13 +393,14 @@ export default function HotelBookingScreen() {
               ['Nights', nights, setNights, 'fa-regular fa-moon', MAX_NIGHTS],
               ['Rooms', roomCount, changeRooms, 'fa-solid fa-door-closed', maxRooms],
               ['Adults', adults, setAdults, 'fa-solid fa-user', maxAdults],
-            ].map(([label, value, set, icon, max]) => (
+              ['Children', children, setChildren, 'fa-solid fa-child', maxChildren, 0],
+            ].map(([label, value, set, icon, max, min]) => (
               <View key={label} style={styles.counter}>
                 <View style={[dhs.row, { gap: space.sm, flexShrink: 1 }]}>
                   <Fa name={icon} size={16} color={color.primary} />
                   <Text style={styles.counterLabel}>{label}</Text>
                 </View>
-                <Stepper value={value} onChange={set} label={label} max={max} />
+                <Stepper value={value} onChange={set} label={label} max={max} {...(min !== undefined ? { min } : {})} />
               </View>
             ))}
           </View>
@@ -409,6 +434,35 @@ export default function HotelBookingScreen() {
             </View>
           ) : null}
           {quote?.couponMessage && !quote?.couponCode ? <Text style={styles.couponWarn}>{quote.couponMessage}</Text> : null}
+          {offers.length > 0 ? (
+            <View style={{ gap: space.sm, marginTop: space.xs }}>
+              <Text style={styles.offersTitle}>Available offers</Text>
+              {offers.map((o) => {
+                const applied = String(quote?.couponCode || appliedCoupon || '').toUpperCase() === String(o.code || '').toUpperCase();
+                return (
+                  <Press
+                    key={o._id || o.code}
+                    onPress={() => {
+                      if (applied) return;
+                      setPromoCode(o.code);
+                      setAppliedCoupon(String(o.code || '').toUpperCase());
+                    }}
+                    accessibilityLabel={`${applied ? 'Applied' : 'Apply'} ${o.code}. ${o.title || ''}`}
+                    style={[styles.offer, applied ? styles.offerOn : null]}
+                  >
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={styles.offerCode}>{o.code}</Text>
+                      <Text style={styles.offerText} numberOfLines={2}>
+                        {o.subtitle || o.title || ''}
+                        {Number(o.minBookingAmount) > 0 ? ` · on stays above ${rupees(o.minBookingAmount)}` : ''}
+                      </Text>
+                    </View>
+                    <Text style={[styles.offerAction, applied ? { color: color.success } : null]}>{applied ? 'Applied' : 'Apply'}</Text>
+                  </Press>
+                );
+              })}
+            </View>
+          ) : null}
         </Panel>
 
         <Panel style={{ gap: space.md }}>
@@ -456,7 +510,19 @@ export default function HotelBookingScreen() {
                 </Text>
                 <Text style={styles.lineValue}>{rupees(quote.baseAmount)}</Text>
               </View>
-              {quote.extraCharges > 0 ? (
+              {quote.extraAdultCharges > 0 ? (
+                <View style={styles.line}>
+                  <Text style={styles.lineLabel}>Extra adults</Text>
+                  <Text style={styles.lineValue}>{rupees(quote.extraAdultCharges)}</Text>
+                </View>
+              ) : null}
+              {quote.extraChildCharges > 0 ? (
+                <View style={styles.line}>
+                  <Text style={styles.lineLabel}>Children</Text>
+                  <Text style={styles.lineValue}>{rupees(quote.extraChildCharges)}</Text>
+                </View>
+              ) : null}
+              {quote.extraCharges > 0 && !(quote.extraAdultCharges > 0) && !(quote.extraChildCharges > 0) ? (
                 <View style={styles.line}>
                   <Text style={styles.lineLabel}>Extra guest charges</Text>
                   <Text style={styles.lineValue}>{rupees(quote.extraCharges)}</Text>
@@ -565,6 +631,12 @@ export default function HotelBookingScreen() {
 }
 
 const styles = StyleSheet.create({
+  offersTitle: { ...type.label, color: color.textSecondary },
+  offer: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radii.md, borderWidth: 1, borderStyle: 'dashed', borderColor: color.border, backgroundColor: color.surface },
+  offerOn: { borderStyle: 'solid', borderColor: color.success, backgroundColor: color.successSoft || color.surface },
+  offerCode: { ...type.bodyStrong, color: color.primary, letterSpacing: 0.5 },
+  offerText: { ...type.small, color: color.textSecondary, marginTop: 2 },
+  offerAction: { ...type.label, color: color.primary },
   thumb: { width: 84, height: 84, borderRadius: radii.md, backgroundColor: color.surfaceMuted },
   roomName: { ...type.label, color: color.primary },
   loc: { flex: 1, ...type.caption, color: color.textMuted },
