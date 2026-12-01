@@ -21,6 +21,11 @@ import { PageLoader } from '../components/dashboard/partnerUi';
 
 const pad = (n) => String(n).padStart(2, '0');
 const toYmd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+// The calendar day (India time) a stored ledger instant falls on. "2026-12-05" is
+// stored as 00:00 UTC (05:30 IST); comparing it with the 5th's local midnight put
+// the entry on the 6th (#95). Days are compared as YYYY-MM-DD strings instead.
+const IST_OFFSET_MS = 330 * 60 * 1000;
+const istYmd = (value) => new Date(new Date(value).getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
 const fromYmd = (s) => {
   const d = new Date(`${s}T00:00:00`);
   return Number.isNaN(d.getTime()) ? new Date() : d;
@@ -152,15 +157,13 @@ const PartnerInventory = () => {
         const total = selectedRoom?.totalInventory || 0;
 
         for (let d = 1; d <= daysInMonth; d++) {
-          const dateObj = new Date(year, month, d);
+          const day = toYmd(new Date(year, month, d));
           let blockedCount = 0;
 
           if (ledgerRes.entries) {
             ledgerRes.entries.forEach((entry) => {
-              const start = new Date(entry.startDate);
-              const end = new Date(entry.endDate);
               // [start, end): check-in day counts, check-out day is free
-              if (dateObj >= start && dateObj < end) {
+              if (day >= istYmd(entry.startDate) && day < istYmd(entry.endDate)) {
                 blockedCount += entry.units;
               }
             });
@@ -390,7 +393,7 @@ const PartnerInventory = () => {
         blur={8}
         panelStyle={[styles.sheet, { height: Math.round(screenH * 0.85) }]}
       >
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
           <View style={styles.sheetHead}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={[type.heading, { color: color.text }]}>Update inventory</Text>

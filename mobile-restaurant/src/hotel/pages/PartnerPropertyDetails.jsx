@@ -14,8 +14,8 @@ import { BottomSheet } from '../../components/kit';
 import { Press } from '../../components/ui';
 import { Button, EmptyState, IconButton, Money, SectionHeader, StatusBadge } from '../../components/ds';
 import { color, elevation, radii, space, type } from '../../theme';
-import { propertyService } from '../services/apiService';
 import { InfoTile, KeyValue, PageLoader, approvalTone, sentence } from '../components/dashboard/partnerUi';
+import { getPropertyDetailsWithRetry, loadErrorText } from '../utils/loadError';
 
 /* Port of Frontend/src/modules/Hotel/app/partner/pages/PartnerPropertyDetails.jsx. */
 
@@ -43,7 +43,8 @@ const PartnerPropertyDetails = () => {
       setLoading(true);
       setError('');
       try {
-        const res = await propertyService.getDetails(id);
+        // One retry: a dropped connection on the first load left the screen on an error.
+        const res = await getPropertyDetailsWithRetry(id);
 
         // Merge documents into property if they exist separately
         const propData = res.property || {};
@@ -54,7 +55,9 @@ const PartnerPropertyDetails = () => {
         setProperty(propData);
         setRoomTypes(res.roomTypes || []);
       } catch (e) {
-        setError(e?.message || 'Failed to load property details');
+        // The API wrapper throws the server's body or a bare string; a string has no
+        // .message, so every network failure read "Failed to load property details".
+        setError(loadErrorText(e, 'Failed to load property details'));
       } finally {
         setLoading(false);
       }

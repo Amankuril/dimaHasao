@@ -5,7 +5,7 @@ import { ArrowRight } from 'lucide-react-native';
 import { confirm } from '../../lib/notify';
 import { clearRouteState } from '../../lib/routeState';
 import { localStore } from '../../lib/storage';
-import { useLocation, useNavigate } from '../../lib/webRouter';
+import { useLocation, useNavigate, useParams } from '../../lib/webRouter';
 import { color, space } from '../../theme';
 import { StepCard, StepIntro, StepRail, WizardFooter, WizardHeader } from '../components/wizardUi';
 import useLocationSearch from '../hooks/useLocationSearch';
@@ -15,6 +15,7 @@ import { StepDone, StepReview, StepDocuments, StepRules } from './wizards/hotel/
 import { StepImages, StepNearby } from './wizards/hotel/StepsNearbyImages';
 import { StepRooms } from './wizards/hotel/StepRooms';
 import { REQUIRED_DOCS_HOTEL, WIZARD_STEPS, blankDocuments, pickImages } from './wizards/hotel/shared';
+import { getPropertyDetailsWithRetry, loadErrorText } from '../utils/loadError';
 
 /*
  * Port of Frontend/src/modules/Hotel/app/partner/pages/AddHotelWizard.jsx
@@ -34,7 +35,11 @@ const AddHotelWizard = () => {
   const wide = width >= 640; // Tailwind `sm:`
   const scrollRef = useRef(null);
 
-  const [existingProperty] = useState(() => location.state?.property || null);
+  // Edit opens with ?editId=… as well as the property in route state. The state can
+  // be read before this screen has focus and come back empty (an empty, "new"
+  // wizard instead of the property's details); the id always loads it.
+  const { editId } = useParams();
+  const [existingProperty] = useState(() => location.state?.property || (editId ? { _id: String(editId) } : null));
   const isEditMode = !!existingProperty;
   const [initialStep] = useState(() => location.state?.initialStep || 1);
   const [defaultType] = useState(() => location.state?.propertyType);
@@ -432,7 +437,7 @@ const AddHotelWizard = () => {
       setLoading(true);
       setError('');
       try {
-        const res = await propertyService.getDetails(existingProperty._id);
+        const res = await getPropertyDetailsWithRetry(existingProperty._id);
         const prop = res.property || existingProperty;
         const docs = res.documents?.documents || [];
         const rts = res.roomTypes || [];
@@ -499,7 +504,7 @@ const AddHotelWizard = () => {
           setOriginalRoomTypeIds([]);
         }
       } catch (e) {
-        setError(e?.message || 'Failed to load property details');
+        setError(loadErrorText(e, 'Failed to load property details'));
       } finally {
         setLoading(false);
       }

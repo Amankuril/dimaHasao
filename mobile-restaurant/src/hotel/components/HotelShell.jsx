@@ -1,6 +1,7 @@
 import { Redirect, Stack, usePathname } from 'expo-router';
 import { View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
+import { useHotelPushNotifications } from '../../lib/push';
 import { isHotelAuthenticated } from '../../restaurant/utils/auth';
 import { color } from '../../theme';
 
@@ -22,8 +23,12 @@ const PUBLIC = new Set(['onboarding', 'under-review']);
 export default function HotelShell() {
   const { signedInHotel, booting, hotelUser } = useAuth();
   const pathname = usePathname();
+  useHotelPushNotifications(!booting && Boolean(signedInHotel));
   if (booting) return null;
-  const sub = pathname.replace(/\/+$/, '').slice(HOME.length + 1);
+  // usePathname is app-wide and this shell stays mounted under other sections:
+  // judge only our own paths, or a screen elsewhere tears this stack down.
+  const isOwnPath = pathname === HOME || pathname.startsWith(`${HOME}/`);
+  const sub = isOwnPath ? pathname.replace(/\/+$/, '').slice(HOME.length + 1) : 'under-review';
 
   if (sub === 'login') return <Redirect href="/food/restaurant/login" />;
   if (!PUBLIC.has(sub)) {

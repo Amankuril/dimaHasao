@@ -6,10 +6,11 @@ import { chooseImageSource } from '../../../../components/ImageSourceHost';
 import { confirm } from '../../../../lib/notify';
 import { localStore, readJson } from '../../../../lib/storage';
 import { clearRouteState } from '../../../../lib/routeState';
-import { useLocation, useNavigate } from '../../../../lib/webRouter';
+import { useLocation, useNavigate, useParams } from '../../../../lib/webRouter';
 import useLocationSearch from '../../../hooks/useLocationSearch';
 import { hotelService, propertyService } from '../../../services/apiService';
 import { emptyDocuments, emptyPropertyForm } from './constants';
+import { getPropertyDetailsWithRetry, loadErrorText } from '../../../utils/loadError';
 
 /*
  * Port of the state and handlers of
@@ -40,7 +41,11 @@ export function useHomestayWizard() {
   // location.state is the in-memory route stash (see lib/webRouter). It is read once and cleared on unmount, so a
   // later "add new" visit to this route cannot pick up the property of an earlier edit (the web's state dies with
   // the history entry).
-  const [existingProperty] = useState(() => location.state?.property || null);
+  // Edit opens with ?editId=… as well as the property in route state. The state can
+  // be read before this screen has focus and come back empty (an empty, "new"
+  // wizard instead of the property's details); the id always loads it.
+  const { editId } = useParams();
+  const [existingProperty] = useState(() => location.state?.property || (editId ? { _id: String(editId), propertyType: 'homestay' } : null));
   const isEditMode = !!existingProperty;
   const [initialStep] = useState(() => location.state?.initialStep || 1);
   const [step, setStep] = useState(initialStep);
@@ -446,7 +451,7 @@ export function useHomestayWizard() {
       setLoading(true);
       setError('');
       try {
-        const res = await propertyService.getDetails(existingProperty._id);
+        const res = await getPropertyDetailsWithRetry(existingProperty._id);
         const prop = res.property || existingProperty;
         const docs = res.documents?.documents || [];
         const rts = res.roomTypes || [];
@@ -517,7 +522,7 @@ export function useHomestayWizard() {
           setOriginalRoomTypeIds([]);
         }
       } catch (e) {
-        setError(e?.message || 'Failed to load property details');
+        setError(loadErrorText(e, 'Failed to load property details'));
       } finally {
         setLoading(false);
       }

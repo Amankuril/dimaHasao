@@ -24,7 +24,7 @@ const KEY_ACCESS = 'restaurant_accessToken';
 const KEY_REFRESH = 'restaurant_refreshToken';
 // The hotel partner half: shared/partner + Hotel/utils/partnerAuth.js use the module name `partner`.
 const KEY_HOTEL = 'partner_accessToken';
-const HOTEL_LOCAL_KEYS = ['partner_authenticated', 'partner_user'];
+const HOTEL_LOCAL_KEYS = ['partner_authenticated', 'partner_user', 'fcm_registered_token_hotel'];
 
 // SecureStore has no web implementation; the Expo web preview falls back to localStore.
 const secure =

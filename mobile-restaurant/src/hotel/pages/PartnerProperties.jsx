@@ -59,7 +59,8 @@ const PartnerProperties = () => {
 
   const handleEditProperty = (property) => {
     const route = EDIT_WIZARD_BY_TYPE[property.propertyType];
-    if (route) navigate(route, { state: { property } });
+    // The id rides in the URL too: the wizard loads the property from it if the route state is missing.
+    if (route) navigate(`${route}?editId=${encodeURIComponent(property._id)}`, { state: { property } });
   };
 
   const handleViewDetails = (property) => {

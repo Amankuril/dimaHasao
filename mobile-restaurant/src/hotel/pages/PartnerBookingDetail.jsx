@@ -41,6 +41,14 @@ const addressLine = (address) => {
 const esc = (v) =>
   String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+/** "2 rooms" / "1 unit" for the invoice's stay block. */
+const roomsLabel = (stay) => {
+  const n = Number(stay?.rooms) || 0;
+  if (!n) return '';
+  const word = stay?.bookingUnit === 'entire' ? 'unit' : 'room';
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+};
+
 /** The invoice as printable HTML (what window.print() prints on the web). */
 const invoiceHtml = (invoice) => {
   const { seller, buyer, stay, lineItems = [], totals = {}, settlement } = invoice;
@@ -66,8 +74,8 @@ td{padding:8px 4px;border-bottom:1px solid #f9fafb}.t{margin-left:auto;width:280
 <div class="h"><div><div class="k">Tax Invoice</div><h2 style="margin:4px 0">${esc(invoice.invoiceNumber)}</h2><p class="g s">Issued ${shortDate(invoice.issuedAt)}</p><p class="g s">Booking ${esc(invoice.bookingId)}</p></div>
 <div style="text-align:right"><b>${esc(seller?.name)}</b>${seller?.type ? `<div class="k">${esc(seller.type)}</div>` : ''}${addressLine(seller?.address) ? `<p class="g s">${esc(addressLine(seller.address))}</p>` : ''}${seller?.contactNumber ? `<p class="g s">${esc(seller.contactNumber)}</p>` : ''}</div></div>
 <div style="display:flex;justify-content:space-between;padding:24px 0;border-bottom:1px solid #e5e7eb"><div><div class="k">Billed to</div><b>${esc(buyer?.name || 'Guest')}</b>${buyer?.phone ? `<p class="g s">${esc(buyer.phone)}</p>` : ''}${buyer?.email ? `<p class="g s">${esc(buyer.email)}</p>` : ''}</div>
-<div style="text-align:right"><div class="k">Stay</div><b>${shortDate(stay?.checkInDate)} — ${shortDate(stay?.checkOutDate)}</b><p class="g s">${esc(stay?.totalNights)} night${stay?.totalNights === 1 ? '' : 's'}${stay?.roomType ? ` · ${esc(stay.roomType)}` : ''}</p>${guests}</div></div>
-<table><thead><tr><th>Description</th><th>Date</th><th class="r">Rate</th><th class="r">Qty</th><th class="r">Amount</th></tr></thead><tbody>${rows}</tbody></table>
+<div style="text-align:right"><div class="k">Stay</div><b>${shortDate(stay?.checkInDate)} — ${shortDate(stay?.checkOutDate)}</b><p class="g s">${esc(stay?.totalNights)} night${stay?.totalNights === 1 ? '' : 's'}${roomsLabel(stay) ? ` · ${esc(roomsLabel(stay))}` : ''}${stay?.roomType ? ` · ${esc(stay.roomType)}` : ''}</p>${guests}</div></div>
+<table><thead><tr><th>Description</th><th>Date</th><th class="r">Rate</th><th class="r">${stay?.bookingUnit === 'entire' ? 'Units' : 'Rooms'}</th><th class="r">Amount</th></tr></thead><tbody>${rows}</tbody></table>
 <div class="t"><div><span class="g">Subtotal</span><b>${rupees(totals.subtotal)}</b></div>
 ${totals.discount > 0 ? `<div style="color:#047857"><span>Discount${totals.couponCode ? ` (${esc(totals.couponCode)})` : ''}</span><b>−${rupees(totals.discount)}</b></div>` : ''}
 <div><span class="g">GST @ ${esc(totals.gstRate)}%</span><b>${rupees(totals.taxes)}</b></div>
@@ -136,6 +144,7 @@ const BookingInvoice = ({ invoice, onClose }) => {
             </Text>
             <Text style={inv.small}>
               {stay?.totalNights} night{stay?.totalNights === 1 ? '' : 's'}
+              {roomsLabel(stay) ? ` · ${roomsLabel(stay)}` : ''}
               {stay?.roomType ? ` · ${stay.roomType}` : ''}
             </Text>
             {stay?.adults != null || stay?.children != null ? (
@@ -147,27 +156,32 @@ const BookingInvoice = ({ invoice, onClose }) => {
           </View>
         </View>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ paddingVertical: space.xl }}>
-          <View style={{ minWidth: 448 }}>
-            <View style={[inv.tr, { borderBottomWidth: 1, borderBottomColor: color.border, paddingBottom: space.sm }]}>
-              <Text style={[inv.th, { flex: 2.4 }]}>Description</Text>
-              <Text style={[inv.th, { flex: 1.2 }]}>Date</Text>
-              <Text style={[inv.th, { flex: 1, textAlign: 'right' }]}>Rate</Text>
-              <Text style={[inv.th, { flex: 0.6, textAlign: 'right' }]}>Qty</Text>
-              <Text style={[inv.th, { flex: 1.2, textAlign: 'right' }]}>Amount</Text>
-            </View>
-            {lineItems.map((item, index) => (
-              <View key={index} style={[inv.tr, { paddingVertical: space.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.border }]}>
-                <Text style={[inv.td, { flex: 2.4, paddingRight: space.md }]}>{item.description}</Text>
-                <Text style={[inv.td, { flex: 1.2, ...type.caption, color: color.textMuted }]}>{item.date ? shortDate(item.date) : '—'}</Text>
-                <Text style={[inv.td, { flex: 1, textAlign: 'right' }]}>{rupees(item.rate)}</Text>
-                <Text style={[inv.td, { flex: 0.6, textAlign: 'right' }]}>{item.units}</Text>
-                <Text style={[inv.td, type.bodyStrong, { flex: 1.2, textAlign: 'right' }]}>{rupees(item.amount)}</Text>
-              </View>
-            ))}
-            {lineItems.length === 0 ? <Text style={[inv.small, { paddingVertical: space.xl, textAlign: 'center' }]}>No line items recorded for this booking.</Text> : null}
+        {/* One block per line: a 5-column table needed 448px and scrolled sideways, so on
+            a phone the rate, quantity and amount sat off-screen. */}
+        <View style={{ paddingVertical: space.xl }}>
+          <View style={[inv.tr, { borderBottomWidth: 1, borderBottomColor: color.border, paddingBottom: space.sm }]}>
+            <Text style={[inv.th, { flex: 1 }]}>Description</Text>
+            <Text style={[inv.th, { textAlign: 'right' }]}>Amount</Text>
           </View>
-        </ScrollView>
+          {lineItems.map((item, index) => {
+            const qty = Number(item.units) || 1;
+            const unitWord = stay?.bookingUnit === 'entire' ? 'unit' : 'room';
+            const detail =
+              item.kind === 'night'
+                ? `${item.date ? `${shortDate(item.date)} · ` : ''}${rupees(item.rate)} × ${qty} ${unitWord}${qty === 1 ? '' : 's'}`
+                : null;
+            return (
+              <View key={index} style={[inv.tr, { alignItems: 'flex-start', paddingVertical: space.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.border }]}>
+                <View style={{ flex: 1, paddingRight: space.md }}>
+                  <Text style={inv.td}>{item.description}</Text>
+                  {detail ? <Text style={[type.caption, { color: color.textMuted, marginTop: 2 }]}>{detail}</Text> : null}
+                </View>
+                <Text style={[inv.td, type.bodyStrong, { textAlign: 'right' }]}>{rupees(item.amount)}</Text>
+              </View>
+            );
+          })}
+          {lineItems.length === 0 ? <Text style={[inv.small, { paddingVertical: space.xl, textAlign: 'center' }]}>No line items recorded for this booking.</Text> : null}
+        </View>
 
         <View style={{ borderTopWidth: 1, borderTopColor: color.border, paddingTop: space.xl, alignItems: 'flex-end' }}>
           <View style={{ width: '100%', maxWidth: 288, gap: space.sm }}>
@@ -346,6 +360,8 @@ const PartnerBookingDetail = () => {
   };
   const property = booking.propertyId || {};
   const room = booking.roomTypeId || {};
+  const roomCount = Number(booking.rooms || booking.nightlyBreakdown?.[0]?.units || 1);
+  const unitWord = booking.bookingUnit === 'entire' ? 'unit' : 'room';
 
   const isPayAtHotel = booking.paymentStatus !== 'paid';
   const canMarkPaid = isPayAtHotel && ['confirmed', 'checked_in'].includes(booking.bookingStatus);
@@ -468,7 +484,7 @@ const PartnerBookingDetail = () => {
           </View>
           <View style={styles.tiles}>
             <InfoTile label="Room type" value={room.name || room.type || 'Standard'} style={{ flex: 1.4 }} />
-            <InfoTile label="Stay" value={`${booking.totalNights} ${booking.totalNights === 1 ? 'night' : 'nights'} · ${booking.bookingUnit === 'entire' ? '1 unit' : '1 room'}`} />
+            <InfoTile label="Stay" value={`${booking.totalNights} ${booking.totalNights === 1 ? 'night' : 'nights'} · ${roomCount} ${unitWord}${roomCount !== 1 ? 's' : ''}`} />
           </View>
         </Card>
 

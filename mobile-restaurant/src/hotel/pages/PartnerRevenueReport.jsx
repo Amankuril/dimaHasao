@@ -8,8 +8,9 @@
  * settlement reports. The dashboard only ever showed live counters, so a
  * partner had no way to see what a month actually earned them.
  *
- * Only bookings that were paid count: a confirmed pay-at-hotel booking that was
- * never collected would otherwise show as revenue that does not exist.
+ * Online bookings count once paid; pay-at-hotel ones once the guest checked in
+ * (or the hotel marked them paid), so cash that was never collected is not
+ * shown as revenue. Cancelled, rejected and no-show bookings never count.
  *
  * The web's CSV download becomes a file in the cache handed to the share sheet;
  * its <input type="date"> is the Android date dialog (a text field elsewhere).
@@ -31,7 +32,7 @@ import { formatINR as currency, toInputDate } from '../utils/format';
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-const EMPTY = { bookings: 0, gross: 0, taxes: 0, discount: 0, commission: 0, payout: 0 };
+const EMPTY = { bookings: 0, gross: 0, taxes: 0, discount: 0, commission: 0, payout: 0, collectedAtHotel: 0, paidOnline: 0, atHotelBookings: 0 };
 
 function DateBox({ value, onChange, label }) {
   if (Platform.OS !== 'android') {
@@ -116,10 +117,15 @@ const PartnerRevenueReport = () => {
     }
   };
 
+  // Laid out so the arithmetic shows: guest paid − GST + coupons − commission = payout.
   const cards = [
-    ['Bookings', String(totals.bookings), color.text],
-    ['Gross collected', currency(totals.gross), color.text],
-    ['Platform commission', currency(totals.commission), color.goldText],
+    ['Bookings', `${totals.bookings}${totals.atHotelBookings ? ` (${totals.atHotelBookings} at hotel)` : ''}`, color.text],
+    ['Guest paid (incl. GST)', currency(totals.gross), color.text],
+    ['Paid online', currency(totals.paidOnline), color.text],
+    ['Collected at hotel', currency(totals.collectedAtHotel), color.text],
+    ['GST', `− ${currency(totals.taxes)}`, color.textSecondary],
+    ['Coupons (paid by platform)', `+ ${currency(totals.discount)}`, color.textSecondary],
+    ['Platform commission', `− ${currency(totals.commission)}`, color.goldText],
     ['Your payout', currency(totals.payout), color.success],
   ];
 
@@ -133,7 +139,7 @@ const PartnerRevenueReport = () => {
             <IconButton icon={ArrowLeft} label="Back" onPress={() => navigate(-1)} style={{ marginLeft: -space.sm }} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.h1}>Revenue report</Text>
-              <Text style={styles.sub}>Paid bookings only</Text>
+              <Text style={styles.sub}>Online and pay-at-hotel stays</Text>
             </View>
             <Button title="CSV" icon={Download} variant="outline" size="sm" fullWidth={false} onPress={exportCsv} disabled={byMonth.length === 0} style={{ minHeight: 44 }} accessibilityLabel="Export CSV" />
           </View>
@@ -169,7 +175,7 @@ const PartnerRevenueReport = () => {
               <Card>
                 <SectionHeader title="Payout by month" />
                 {byMonth.length === 0 ? (
-                  <EmptyState icon={TrendingUp} title="No paid bookings in this range yet." style={{ paddingVertical: space.xxl }} />
+                  <EmptyState icon={TrendingUp} title="No bookings in this range yet." style={{ paddingVertical: space.xxl }} />
                 ) : (
                   <View style={{ gap: space.sm }}>
                     {byMonth.map((month) => (
