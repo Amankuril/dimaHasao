@@ -67,7 +67,7 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/android-icon-monochrome.png",
+          "icon": "./assets/notification-icon.png",
           "color": "#0A4D2B",
           "defaultChannel": "default",
           "sounds": [

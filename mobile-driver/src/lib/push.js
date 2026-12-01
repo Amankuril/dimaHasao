@@ -12,12 +12,21 @@ import { ensureNotificationChannel } from '../driver/utils/rideRequestAlertSound
  * call the old wrapper's bridge made with platform "android".
  */
 
-const FCM_TOKEN_KEY = 'fcm_registered_token_driver';
+export const FCM_TOKEN_KEY = 'fcm_registered_token_driver';
 // The backend addresses its Android notifications to this channel id.
 const CHANNEL_ID = 'default';
 
+// A ride request that arrives while the app is open already has the in-app
+// popup and its looping ring; letting the push play too gave two rings at once.
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+  handleNotification: async (notification) => {
+    const request = notification?.request;
+    const data = { ...(request?.trigger?.remoteMessage?.data || {}), ...(request?.content?.data || {}) };
+    if (String(data.type || '') === 'ride_request') {
+      return { shouldShowBanner: false, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false };
+    }
+    return { shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false };
+  },
 });
 
 const withTimeout = (promise, ms, fallback) => Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve(fallback), ms))]);

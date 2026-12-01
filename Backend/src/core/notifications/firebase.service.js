@@ -153,7 +153,8 @@ const normalizeDataMap = (data = {}) => {
     return result;
 };
 
-const RING_CHANNELS = new Set(['ride_requests_v2', 'delivery_orders_v2']);
+// restaurant_orders_v2: new orders and table bookings ring the partner app when it is closed.
+const RING_CHANNELS = new Set(['ride_requests_v2', 'delivery_orders_v2', 'restaurant_orders_v2']);
 
 const buildMessagePayload = (payload = {}, token) => {
     const notification = {

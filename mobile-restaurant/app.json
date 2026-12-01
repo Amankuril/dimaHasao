@@ -56,9 +56,12 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/android-icon-monochrome.png",
+          "icon": "./assets/notification-icon.png",
           "color": "#B80B3D",
-          "defaultChannel": "default"
+          "defaultChannel": "default",
+          "sounds": [
+            "./assets/audio/restaurant_alert.mp3"
+          ]
         }
       ],
       "./plugins/withReleaseSigning"
