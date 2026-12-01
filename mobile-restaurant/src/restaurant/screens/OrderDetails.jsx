@@ -237,8 +237,7 @@ function OrderDetailsScreen({ onReload }) {
           <SectionHeader title="Bill details" />
           <Card>
             <BillRow label="Item subtotal" value={formatMoney(b.itemSubtotal)} />
-            {/* GST only exists when the admin sets a GST rate (Fee settings); it is 0 otherwise. */}
-            {Number(b.taxes) > 0 ? <BillRow label="GST" value={formatMoney(b.taxes)} /> : null}
+            {/* No GST row: tax is collected from the customer by the platform and is not part of the restaurant's bill. */}
             {Number(b.packagingFee) > 0 ? <BillRow label="Packaging fee" value={formatMoney(b.packagingFee)} /> : null}
             {Number(b.deliveryFee) > 0 ? <BillRow label="Delivery fee" value={formatMoney(b.deliveryFee)} /> : null}
             {Number(b.platformFee) > 0 ? <BillRow label="Platform fee" value={formatMoney(b.platformFee)} /> : null}

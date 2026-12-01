@@ -8,6 +8,7 @@ import { restaurantAPI } from '../../../api/restaurant'
 import { localStore } from '../../../lib/storage'
 import { events } from '../../../lib/events'
 import { window } from '../../../lib/webShim'
+import { outletOpenNow } from '../../utils/outletOpenNow'
 
 const debugLog = (...args) => {}
 
@@ -103,50 +104,13 @@ export function useRestaurantStatus() {
   // Check if restaurant is currently open based on outlet timings only
   useEffect(() => {
     const checkIfOpen = () => {
-      const now = new Date()
-      const currentDayFull = now.toLocaleDateString('en-US', { weekday: 'long' }) // "Monday", "Tuesday", etc.
-      const currentHour = now.getHours()
-      const currentMinute = now.getMinutes()
-      const currentTimeInMinutes = currentHour * 60 + currentMinute
-
-      const outletTimingsData = outletTimings
-
-      if (!outletTimingsData || !outletTimingsData[currentDayFull]) {
-        // No outlet timings configured for today yet
-        setIsDayClosed(false)
-        setIsWithinTimings(true)
-        return
-      }
-
-      const dayData = outletTimingsData[currentDayFull]
-      if (dayData.isOpen === false) {
-        setIsDayClosed(true)
-        setIsWithinTimings(false)
-        setShowOutletClosedDialog(true)
-        return
-      }
-
-      if (!dayData.openingTime || !dayData.closingTime) {
-        setIsDayClosed(false)
-        setIsWithinTimings(true)
-        return
-      }
-
-      const [openHour, openMinute] = dayData.openingTime.split(':').map(Number)
-      const [closeHour, closeMinute] = dayData.closingTime.split(':').map(Number)
-      
-      const openingTimeInMinutes = openHour * 60 + openMinute
-      const closingTimeInMinutes = closeHour * 60 + closeMinute
-
-      let isWithin = false
-      if (closingTimeInMinutes > openingTimeInMinutes) {
-        isWithin = currentTimeInMinutes >= openingTimeInMinutes && currentTimeInMinutes <= closingTimeInMinutes
-      } else {
-        isWithin = currentTimeInMinutes >= openingTimeInMinutes || currentTimeInMinutes <= closingTimeInMinutes
-      }
-
-      setIsDayClosed(false)
-      setIsWithinTimings(isWithin)
+      const { dayClosed, withinTimings } = outletOpenNow(outletTimings)
+      setIsDayClosed(dayClosed)
+      setIsWithinTimings(withinTimings)
+      // The "closed today" dialog used to open from here, every minute and on
+      // every clock tick. This screen stays mounted under Outlet Timings, so it
+      // kept popping up on that very page. It now opens only when the owner
+      // tries to switch delivery on (handleDeliveryStatusChange).
     }
 
     checkIfOpen()
@@ -163,7 +127,7 @@ export function useRestaurantStatus() {
       clearInterval(interval)
       window.removeEventListener("outletTimingsUpdated", handleOutletTimingsUpdate)
     }
-  }, [currentDateTime, outletTimings])
+  }, [outletTimings])
 
   // Note: Delivery status is now manually controlled by user via toggle
   // We don't automatically set it based on timings anymore

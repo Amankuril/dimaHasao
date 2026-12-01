@@ -187,6 +187,8 @@ export const restaurantAPI = {
 
   /* outlet timings */
   getOutletTimings: () => apiClient.get('/food/restaurant/outlet-timings'),
+  getDiningFacilityOptions: () => apiClient.get('/food/restaurant/dining/facilities'),
+  updateDiningFacilities: (facilities) => apiClient.patch('/food/restaurant/dining/facilities', { facilities }),
   saveOutletTimings: (outletTimings) => apiClient.put('/food/restaurant/outlet-timings', { outletTimings: outletTimings || {} }),
 
   /* orders */

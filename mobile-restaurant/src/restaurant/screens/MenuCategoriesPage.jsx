@@ -55,7 +55,7 @@ export default function MenuCategoriesPage() {
 
       <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxxl + insets.bottom, gap: space.md }}>
         <Notice tone="info" icon={Info} title="How approval works">
-          New categories stay pending until an admin approves them. Editing an approved category sends it back for review. Only approved categories can hold dishes.
+          New categories stay pending until an admin approves them; you can add dishes to them meanwhile, and customers see them once approved. Editing an approved category sends it back for review.
         </Notice>
 
         <Button title="Add category" icon={Plus} onPress={openCreateModal} />

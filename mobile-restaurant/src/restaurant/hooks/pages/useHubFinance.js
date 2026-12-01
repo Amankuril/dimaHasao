@@ -186,10 +186,18 @@ export function useHubFinance() {
     return Array.from(allOrdersMap.values())
   }, [financeData, pastCyclesData])
 
+  const restaurantGross = (order) => {
+    const own = Number(order?.orderTotal)
+    if (Number.isFinite(own) && own > 0) return own
+    return (Number(order?.payout) || 0) + (Number(order?.commission) || 0)
+  }
+
   const invoiceSummary = useMemo(() => {
     const earnings = invoiceOrders.reduce((sum, order) => sum + (order.payout || order.restaurantEarning || 0), 0)
     const commission = invoiceOrders.reduce((sum, order) => sum + (order.commission || 0), 0)
-    const gross = invoiceOrders.reduce((sum, order) => sum + (order.totalAmount || order.orderTotal || 0), 0)
+    // The restaurant's own gross (its menu prices, before commission). totalAmount is what
+    // the customer paid: admin markup, delivery, platform fee and tax included.
+    const gross = invoiceOrders.reduce((sum, order) => sum + restaurantGross(order), 0)
     return { earnings, commission, gross, count: invoiceOrders.length }
   }, [invoiceOrders])
 
@@ -561,7 +569,7 @@ ${reportData.allOrders.map(order => {
 const orderDate = order.createdAt ? new Date(order.createdAt).toLocaleDateString('en-IN') : (order.deliveredAt ? new Date(order.deliveredAt).toLocaleDateString('en-IN') : 'N/A')
 const foodItems = order.foodNames || (order.items && order.items.map(item => item.name).join(', ')) || 'N/A'
 const itemQuantities = order.items ? order.items.map(item => (item.quantity || 1).toString()).join(', ') : 'N/A'
-const orderAmount = order.totalAmount || order.orderTotal || order.amount || 0
+const orderAmount = restaurantGross(order)
 const earning = order.payout || order.restaurantEarning || 0
 return `
 <tr>
@@ -673,6 +681,7 @@ return `
     currentCycleDates,
     invoiceOrders,
     invoiceSummary,
+    restaurantGross,
     handleViewDetails,
     getWithdrawalStatusClass,
     formatWithdrawalStatus,

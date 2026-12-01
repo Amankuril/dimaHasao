@@ -53,7 +53,8 @@ export default function RestaurantStatus() {
           </View>
 
           <View style={styles.divider} />
-          {statusRow('Delivery status', deliveryStatus, 'Receiving orders', 'Not receiving orders', handleDeliveryStatusChange, Bike)}
+          {/* Switched on but closed by the outlet timings is not receiving orders: show what customers get. */}
+          {statusRow('Delivery status', deliveryStatus && !isDayClosed && isWithinTimings !== false, 'Receiving orders', 'Not receiving orders', handleDeliveryStatusChange, Bike)}
           <View style={styles.divider} />
           {statusRow('Takeaway status', takeawayStatus, 'Pickup orders are enabled', 'Pickup orders are disabled', handleTakeawayStatusChange, ShoppingBag)}
           <View style={styles.divider} />

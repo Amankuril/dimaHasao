@@ -1729,6 +1729,28 @@ export function useOnboarding() {
       debugError("Place details failed:", e)
     }
 
+    // A landmark's place record often has no postal_code ("Chappan Dukan"):
+    // take the PIN from the address text, else from the point's street address.
+    if (!parsed.pincode) {
+      const inText = String(s.formattedAddress || s.display || "").match(/\b[1-9]\d{5}\b/)
+      if (inText) parsed.pincode = inText[0]
+    }
+    if (!parsed.pincode && Number.isFinite(s.lat) && Number.isFinite(s.lng)) {
+      try {
+        const rev = await geocodeAPI.reverse(s.lat, s.lng)
+        const results = rev?.data?.data?.results
+        for (const r of Array.isArray(results) ? results : []) {
+          const pin = r?.address_components?.find((c) => c.types?.includes("postal_code"))?.long_name
+          if (pin) {
+            parsed.pincode = pin
+            break
+          }
+        }
+      } catch (e) {
+        debugError("Reverse geocode for pincode failed:", e)
+      }
+    }
+
     setStep1((prev) => ({
       ...prev,
       location: {

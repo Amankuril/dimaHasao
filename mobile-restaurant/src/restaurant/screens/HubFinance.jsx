@@ -95,7 +95,7 @@ export default function HubFinance() {
     showDateRangePicker, setShowDateRangePicker, showCalendar, setShowCalendar, startDate, setStartDate, endDate, setEndDate, financeData, setFinanceData,
     loading, pastCyclesData, loadingPastCycles, restaurantData, showWithdrawalModal, setShowWithdrawalModal, withdrawalAmount, setWithdrawalAmount,
     submittingWithdrawal, setSubmittingWithdrawal, withdrawalRequests, setWithdrawalRequests, loadingWithdrawals, formatRestaurantId, invoiceOrders,
-    invoiceSummary, getWithdrawalStatusClass, formatWithdrawalStatus, formatDateTime, fetchPastCyclesData, downloadPDF,
+    invoiceSummary, restaurantGross, getWithdrawalStatusClass, formatWithdrawalStatus, formatDateTime, fetchPastCyclesData, downloadPDF,
   } = h;
 
   // The web's menu is an absolutely positioned dropdown that closes on an outside tap. Android does not deliver
@@ -363,8 +363,8 @@ export default function HubFinance() {
                         <Text style={styles.orderFood}>{order.paymentMethod || 'N/A'} | {order.orderStatus || 'N/A'}</Text>
                       </View>
                       <View style={{ alignItems: 'flex-end' }}>
-                        <Money value={inr2(order.totalAmount || 0)} style={styles.rowMoney} />
-                        <Text style={styles.rowMoneyLabel}>Total</Text>
+                        <Money value={inr2(restaurantGross(order))} style={styles.rowMoney} />
+                        <Text style={styles.rowMoneyLabel}>Gross</Text>
                       </View>
                     </View>
                   ))

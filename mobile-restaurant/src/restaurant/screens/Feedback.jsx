@@ -24,6 +24,7 @@ export default function Feedback() {
   const h = useFeedback();
   const {
     activeTab, setActiveTab, navigate, location, goBack, showBack, tabs, complaints, isComplaintsLoading, displayedReviews, restaurantData, setIsFilterOpen,
+    isFilterOpen, filterValues, setFilterValues, handleFilterApply, handleFilterReset,
     reviewSearch, setReviewSearch, isLoadingReviews,
     isComplaintsFilterOpen, setIsComplaintsFilterOpen, complaintsFilterValues, setComplaintsFilterValues, isDateSelectorOpen, setIsDateSelectorOpen, selectedDateRange,
     customDateRange, setCustomDateRange, isCustomDateOpen, setIsCustomDateOpen, handleComplaintsFilterApply, handleComplaintsFilterReset, handleDateRangeSelect, handleCustomDateApply,
@@ -201,6 +202,42 @@ export default function Feedback() {
             <View style={{ flexDirection: 'row', gap: space.md }}>
               <Button title="Reset" variant="outline" size="lg" onPress={handleComplaintsFilterReset} style={{ flex: 1 }} />
               <Button title="Apply filters" size="lg" onPress={handleComplaintsFilterApply} style={{ flex: 2 }} />
+            </View>
+          </View>
+        </SheetPanel>
+      </BottomSheet>
+
+      {/* Reviews filter: the button opened nothing — this sheet was never ported. */}
+      <BottomSheet visible={isFilterOpen} onClose={() => setIsFilterOpen(false)} backdrop={color.overlay} spring={{ stiffness: 200, damping: 25 }}>
+        <SheetPanel title="Filter reviews" onClose={() => setIsFilterOpen(false)}>
+          <View style={{ padding: space.lg, paddingBottom: space.lg + insets.bottom, gap: space.lg }}>
+            <Text style={styles.overline}>Sort by</Text>
+            <View style={styles.chips}>
+              {[['newest', 'Newest first'], ['oldest', 'Oldest first'], ['bestRated', 'Highest rated'], ['worstRated', 'Lowest rated']].map(([value, label]) => (
+                <Chip key={value} label={label} selected={filterValues.sortBy === value} onPress={() => setFilterValues({ ...filterValues, sortBy: value })} style={{ height: 44 }} />
+              ))}
+            </View>
+            <Text style={styles.overline}>Rating</Text>
+            <View style={styles.chips}>
+              {['5', '4', '3', '2', '1'].map((star) => {
+                const on = (filterValues.reviewType || []).includes(star);
+                return (
+                  <Chip
+                    key={star}
+                    label={`${star} star${star === '1' ? '' : 's'}`}
+                    selected={on}
+                    onPress={() => {
+                      const current = filterValues.reviewType || [];
+                      setFilterValues({ ...filterValues, reviewType: on ? current.filter((s) => s !== star) : [...current, star] });
+                    }}
+                    style={{ height: 44 }}
+                  />
+                );
+              })}
+            </View>
+            <View style={{ flexDirection: 'row', gap: space.md }}>
+              <Button title="Reset" variant="outline" size="lg" onPress={handleFilterReset} style={{ flex: 1 }} />
+              <Button title="Show reviews" size="lg" onPress={handleFilterApply} style={{ flex: 2 }} />
             </View>
           </View>
         </SheetPanel>

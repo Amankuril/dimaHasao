@@ -201,6 +201,41 @@ export function useOrderDetails() {
           const paidAmount = paymentStatus === "PAID" ? total : 0
           
           const statusLower = orderStatusRaw
+
+          // When each status was reached, from the order's status history (the
+          // tracking.* timestamps the timeline read are not written by the backend).
+          const history = Array.isArray(order.statusHistory) ? order.statusHistory : []
+          const reachedAt = (...statuses) => {
+            const hit = history.find((h) => statuses.includes(String(h?.to || '').toLowerCase()))
+            return hit?.at || null
+          }
+          const fmtTs = (value) => (value ? new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) : '')
+          const ts = {
+            confirmed: order.tracking?.confirmed?.timestamp || reachedAt('confirmed', 'accepted') || order.acceptedAt,
+            preparing: order.tracking?.preparing?.timestamp || reachedAt('preparing'),
+            ready: order.tracking?.ready?.timestamp || reachedAt('ready_for_pickup', 'ready'),
+            outForDelivery: order.tracking?.outForDelivery?.timestamp || reachedAt('picked_up', 'out_for_delivery') || order.deliveryState?.pickedUpAt,
+            delivered: order.tracking?.delivered?.timestamp || reachedAt('delivered') || order.deliveryState?.deliveredAt,
+            cancelled: order.cancelledAt || history.find((h) => String(h?.to || '').toLowerCase().startsWith('cancel'))?.at || null,
+          }
+
+          // The same restaurant→customer distance the customer was priced on
+          // (order.distanceKm); `deliveryDistance` never existed, so the receipt
+          // always printed "-". Straight-line from the two pins as a last resort.
+          const distanceKm = (() => {
+            const stored = Number(order.distanceKm)
+            if (Number.isFinite(stored) && stored > 0) return stored
+            const r = order.restaurantId?.location?.coordinates
+            const d = order.deliveryAddress?.location?.coordinates
+            if (!Array.isArray(r) || !Array.isArray(d) || r.length !== 2 || d.length !== 2) return null
+            const rad = (x) => (x * Math.PI) / 180
+            const dLat = rad(d[1] - r[1])
+            const dLng = rad(d[0] - r[0])
+            const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(r[1])) * Math.cos(rad(d[1])) * Math.sin(dLng / 2) ** 2
+            const km = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+            return Number.isFinite(km) && km > 0 ? km : null
+          })()
+
           const reached = {
             confirmed: order.tracking?.confirmed?.status || ["confirmed", "preparing", "ready", "ready_for_pickup", "picked_up", "out_for_delivery", "delivered"].includes(statusLower),
             preparing: order.tracking?.preparing?.status || ["preparing", "ready", "ready_for_pickup", "picked_up", "out_for_delivery", "delivered"].includes(statusLower),
@@ -222,7 +257,7 @@ export function useOrderDetails() {
               name: customerName,
               orderCount: order.userId?.orderCount || 1,
               location: order.orderType === 'takeaway' ? 'Self-Pickup Order' : fullAddress,
-              distance: order.orderType === 'takeaway' ? '' : (order.deliveryDistance ? `${order.deliveryDistance} km` : '')
+              distance: order.orderType === 'takeaway' ? '' : (distanceKm ? `${distanceKm.toFixed(1)} km` : '')
             },
             items: order.items?.map(item => ({
               name: item.name,
@@ -250,13 +285,13 @@ export function useOrderDetails() {
             reason: order.cancellationReason || '',
             restaurantNote: order.restaurantNote || '',
             timeline: [
-              { event: 'Order placed', timestamp: new Date(order.createdAt).toLocaleString('en-GB'), status: 'completed' },
-              ...(reached.confirmed ? [{ event: 'Order confirmed', timestamp: order.tracking?.confirmed?.timestamp ? new Date(order.tracking.confirmed.timestamp).toLocaleString('en-GB') : '', status: 'completed' }] : []),
-              ...(reached.preparing ? [{ event: 'Preparing', timestamp: order.tracking?.preparing?.timestamp ? new Date(order.tracking.preparing.timestamp).toLocaleString('en-GB') : '', status: 'completed' }] : []),
-              ...(reached.ready ? [{ event: 'Ready for pickup', timestamp: order.tracking?.ready?.timestamp ? new Date(order.tracking.ready.timestamp).toLocaleString('en-GB') : '', status: 'completed' }] : []),
-              ...(reached.outForDelivery ? [{ event: 'Out for delivery', timestamp: order.tracking?.outForDelivery?.timestamp ? new Date(order.tracking.outForDelivery.timestamp).toLocaleString('en-GB') : '', status: 'completed' }] : []),
-              ...(reached.delivered ? [{ event: 'Delivered', timestamp: order.tracking?.delivered?.timestamp ? new Date(order.tracking.delivered.timestamp).toLocaleString('en-GB') : '', status: 'completed' }] : []),
-              ...(statusLower === 'cancelled' ? [{ event: 'Cancelled', timestamp: order.cancelledAt ? new Date(order.cancelledAt).toLocaleString('en-GB') : '', status: 'rejected', reason: order.cancellationReason }] : [])
+              { event: 'Order placed', timestamp: fmtTs(order.createdAt), status: 'completed' },
+              ...(reached.confirmed || ts.confirmed ? [{ event: 'Order confirmed', timestamp: fmtTs(ts.confirmed), status: 'completed' }] : []),
+              ...(reached.preparing || ts.preparing ? [{ event: 'Preparing', timestamp: fmtTs(ts.preparing), status: 'completed' }] : []),
+              ...(reached.ready || ts.ready ? [{ event: order.orderType === 'takeaway' ? 'Ready for collection' : 'Ready for pickup', timestamp: fmtTs(ts.ready), status: 'completed' }] : []),
+              ...(reached.outForDelivery || ts.outForDelivery ? [{ event: 'Out for delivery', timestamp: fmtTs(ts.outForDelivery), status: 'completed' }] : []),
+              ...(reached.delivered || ts.delivered ? [{ event: order.orderType === 'takeaway' ? 'Collected' : 'Delivered', timestamp: fmtTs(ts.delivered), status: 'completed' }] : []),
+              ...(statusLower.startsWith('cancel') ? [{ event: 'Cancelled', timestamp: fmtTs(ts.cancelled), status: 'rejected', reason: order.cancellationReason }] : [])
             ]
           }
           
@@ -313,7 +348,7 @@ export function useOrderDetails() {
       ).join('')
       const billRows = [
         ["Item Subtotal:", formatMoney(b.itemSubtotal)],
-        ...(Number(b.taxes) > 0 ? [["GST:", formatMoney(b.taxes)]] : []),
+        // No GST line: tax details are not shown to the restaurant.
       ]
       if (Number(b.packagingFee) > 0) billRows.push(["Packaging Fee:", formatMoney(b.packagingFee)])
       if (Number(b.deliveryFee) > 0) billRows.push(["Delivery Fee:", formatMoney(b.deliveryFee)])

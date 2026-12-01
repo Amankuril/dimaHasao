@@ -14,6 +14,8 @@ import Fa from '../../components/Fa';
 import useNotificationInbox from '../hooks/useNotificationInbox';
 import { useRestaurantNotifications } from '../hooks/useRestaurantNotifications';
 import { formatRestaurantDisplayAddress } from '../utils/restaurantLocation';
+import { outletOpenNow } from '../utils/outletOpenNow';
+import { window } from '../../lib/webShim';
 
 const extractRestaurantPayload = (response) =>
   response?.data?.data?.restaurant || response?.data?.restaurant || response?.data?.data?.user || response?.data?.user || response?.data?.data || null;
@@ -100,8 +102,30 @@ export default function RestaurantNavbar({
     return () => events.off('restaurantStatusChanged', handleStatusChange);
   }, [restaurantData]);
 
+  // The switch alone said "Online" on a day the outlet timings mark closed.
+  // Online means switched on AND open by the timings; re-checked every minute.
+  const [outletTimings, setOutletTimings] = useState(null);
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    if (!showOfflineOnlineTag) return undefined;
+    let alive = true;
+    const load = () =>
+      restaurantAPI
+        .getOutletTimings()
+        .then((res) => alive && setOutletTimings(res?.data?.data?.outletTimings || res?.data?.outletTimings || null))
+        .catch(() => {});
+    load();
+    const tick = setInterval(() => setClock(Date.now()), 60000);
+    window.addEventListener('outletTimingsUpdated', load);
+    return () => {
+      alive = false;
+      clearInterval(tick);
+      window.removeEventListener('outletTimingsUpdated', load);
+    };
+  }, [showOfflineOnlineTag]);
+  const openNow = outletOpenNow(outletTimings, new Date(clock));
+  const online = status === 'Online' && !openNow.dayClosed && openNow.withinTimings;
   const from = { state: { from: routerLocation.pathname } };
-  const online = status === 'Online';
 
   return (
     <>
@@ -123,9 +147,9 @@ export default function RestaurantNavbar({
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
             {showOfflineOnlineTag ? (
-              <Press onPress={() => navigate('/food/restaurant/status', from)} accessibilityLabel={`Restaurant is ${status}. Change status`} style={[styles.tag, online ? styles.tagOn : styles.tagOff]}>
+              <Press onPress={() => navigate('/food/restaurant/status', from)} accessibilityLabel={`Restaurant is ${online ? 'Online' : 'Offline'}. Change status`} style={[styles.tag, online ? styles.tagOn : styles.tagOff]}>
                 <View style={[styles.tagDot, { backgroundColor: online ? color.onPrimary : color.textDisabled }]} />
-                <Text style={[styles.tagText, { color: online ? color.onPrimary : color.textOnDarkMuted }]}>{status}</Text>
+                <Text style={[styles.tagText, { color: online ? color.onPrimary : color.textOnDarkMuted }]}>{online ? 'Online' : 'Offline'}</Text>
               </Press>
             ) : null}
             {showNotifications ? (

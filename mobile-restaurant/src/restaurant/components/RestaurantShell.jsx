@@ -30,6 +30,23 @@ export default function RestaurantShell() {
   // Ported code that reads window.location.pathname asks alertPlatform for it.
   setCurrentPath(pathname);
   if (booting) return null;
+  /*
+   * usePathname is the app-wide path, and this shell stays mounted under
+   * screens outside it (/legal/terms opened from the sign-in screen). Judged
+   * against that path it saw a signed-out visit to a guarded route, swapped
+   * its stack for a redirect, and Back from Terms/Privacy hit the crash screen.
+   * Paths that are not ours leave the stack exactly as it is.
+   */
+  const isOwnPath = pathname === HOME || pathname.startsWith(`${HOME}/`);
+  if (!isOwnPath) {
+    return (
+      // Same element shape as the main return (status bar slot, then the stack) so the stack is not remounted.
+      <View style={{ flex: 1, backgroundColor: color.bg }}>
+        {null}
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bg }, animation: 'fade', animationDuration: 120 }} />
+      </View>
+    );
+  }
   const sub = pathname.replace(/\/+$/, '').slice(HOME.length + 1);
   const isPublic = PUBLIC.has(sub);
   // A hotel-only partner has no restaurant session: their panel is the hotel one (web: resolvePartnerHome).

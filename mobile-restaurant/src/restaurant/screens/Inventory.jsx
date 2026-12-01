@@ -93,7 +93,7 @@ export default function Inventory() {
             </Press>
           </View>
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space.lg }} contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.lg }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space.lg, marginTop: space.sm }} contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.lg }}>
             {activeFilterOptions.map((option) => {
               const count = isAddons ? addonFilterCounts[option.value] || 0 : menuFilterCounts[option.value] || 0;
               return <Chip key={option.value} label={option.label} count={count} selected={selectedFilter === option.value} onPress={() => setSelectedFilter(option.value)} />;

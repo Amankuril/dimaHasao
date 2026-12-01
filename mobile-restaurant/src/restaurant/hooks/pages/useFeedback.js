@@ -298,6 +298,9 @@ export function useFeedback() {
     let filtered = q
       ? reviews.filter((r) => [r.userName, r.orderNumber, r.reviewText].some((v) => String(v || '').toLowerCase().includes(q)))
       : [...reviews]
+    // Star filter: reviewType holds the selected star counts ("5", "4", ...).
+    const stars = (filterValues.reviewType || []).map(Number).filter(Boolean)
+    if (stars.length) filtered = filtered.filter((r) => stars.includes(Math.round(Number(r.rating) || 0)))
     if (filterValues.sortBy) {
       filtered.sort((a, b) => {
         const dateA = new Date(a.date); const dateB = new Date(b.date)
