@@ -446,6 +446,8 @@ export function buildDeliverySocketPayload(orderDoc, restaurantDoc = null) {
       order?.restaurantId?.toString?.() ||
       order?.restaurantId,
     restaurantName: restaurant?.restaurantName || order?.restaurantName,
+    // The pickup card showed a stock icon: the payload never carried the photo.
+    restaurantImage: restaurant?.profileImage || restaurant?.coverImages?.[0] || null,
     restaurantAddress:
       [
         restaurant?.addressLine1,
@@ -531,7 +533,8 @@ export async function notifyRestaurantNewOrder(orderDoc) {
         title: "🔔 New order received",
         body: `Order #${orderDoc.order_id || orderDoc._id} is waiting for review.`,
         sound: "default",
-        channelId: "restaurant_orders",
+        // The partner app's ringing channel (restaurant_alert.mp3), so a closed app still rings.
+        channelId: "restaurant_orders_v2",
         sendToAllDevices: true,
         data: {
           type: "new_order",

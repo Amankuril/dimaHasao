@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { FoodCart } from '../models/foodCart.model.js';
 import { FoodItem } from '../../admin/models/food.model.js';
+import { loadAddonsAsFoodDocs } from '../../shared/addonAsFood.js';
 import { FoodRestaurant } from '../../restaurant/models/restaurant.model.js';
 import { ValidationError, NotFoundError } from '../../../../core/auth/errors.js';
 import {
@@ -40,8 +41,11 @@ async function loadItemDoc(itemId) {
   const item = await FoodItem.findById(oid)
     .select('restaurantId name price otherPrice priceOnOtherPlatforms image images foodType isAvailable approvalStatus variants categoryId categoryName')
     .lean();
-  if (!item) throw new NotFoundError('Item not found');
-  return item;
+  if (item) return item;
+  // Not a dish: it may be one of the restaurant's add-ons offered in the cart.
+  const [addon] = await loadAddonsAsFoodDocs([oid]);
+  if (!addon) throw new NotFoundError('Item not found');
+  return addon;
 }
 
 async function assertRestaurantAccepting(restaurantId) {
@@ -179,11 +183,15 @@ export async function hydrateFoodCart(cartDoc) {
     .filter((id) => mongoose.Types.ObjectId.isValid(id))
     .map((id) => new mongoose.Types.ObjectId(id));
 
-  const docs = itemIds.length
+  const foodDocs = itemIds.length
     ? await FoodItem.find({ _id: { $in: itemIds } })
       .select('restaurantId name price otherPrice priceOnOtherPlatforms image images foodType isAvailable approvalStatus variants categoryId categoryName')
       .lean()
     : [];
+  // Lines that are not dishes may be cart add-ons.
+  const foundIds = new Set(foodDocs.map((d) => String(d._id)));
+  const addonDocs = await loadAddonsAsFoodDocs(itemIds.filter((id) => !foundIds.has(String(id))));
+  const docs = [...foodDocs, ...addonDocs];
   const docMap = new Map(docs.map((d) => [String(d._id), d]));
 
   let restaurant = null;

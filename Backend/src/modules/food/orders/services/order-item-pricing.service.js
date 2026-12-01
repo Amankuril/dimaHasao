@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { FoodItem } from '../../admin/models/food.model.js';
+import { loadAddonsAsFoodDocs } from '../../shared/addonAsFood.js';
 import { ValidationError } from '../../../../core/auth/errors.js';
 import {
   applyOtherPriceToFood,
@@ -25,13 +26,17 @@ export async function enforceMinimumFoodItemPrices(items = [], restaurantId = nu
     ),
   ].map((id) => new mongoose.Types.ObjectId(id));
 
-  const foodDocs = validIds.length
+  const dishDocs = validIds.length
     ? await FoodItem.find({ _id: { $in: validIds } })
         .select(
           'restaurantId price otherPrice priceOnOtherPlatforms variants approvalStatus isAvailable name image foodType',
         )
         .lean()
     : [];
+  // Cart add-ons (sides, drinks) are priced from their published version.
+  const dishIds = new Set(dishDocs.map((d) => String(d._id)));
+  const addonDocs = await loadAddonsAsFoodDocs(validIds.filter((id) => !dishIds.has(String(id))));
+  const foodDocs = [...dishDocs, ...addonDocs];
   const foodDocMap = new Map(foodDocs.map((doc) => [String(doc._id), doc]));
 
   const restaurantIds = [
