@@ -8,6 +8,7 @@ import {
 import { createHotelPartnerAccount, issueHotelPartnerSession } from '../../hotel/auth/audiences.js';
 import Partner from '../../hotel/models/Partner.js';
 import { uploadImageBuffer } from '../../../services/storage.service.js';
+import { notifyHotelAdmins } from '../../hotel/services/adminBell.js';
 
 /** The phone behind whichever token was presented, or 401. */
 const requireCallerPhone = async (req) => {
@@ -152,9 +153,22 @@ export const submitHotelKyc = async (req, res) => {
     partner.set('address.state', String(state).trim());
     partner.set('address.zipCode', String(zipCode).trim());
     partner.set('address.country', partner.address?.country || 'India');
+    const firstSubmission = !partner.onboardingComplete;
     partner.onboardingComplete = true;
 
     await partner.save();
+
+    if (firstSubmission) {
+        // Hotel admin bell: a new partner (hotel, or restaurant + hotel) is waiting for approval.
+        const { findPartnerProfilesByPhone } = await import('../services/partnerIdentity.js');
+        const { restaurant } = await findPartnerProfilesByPhone(String(partner.phone || '').replace(/\D/g, '').slice(-10)).catch(() => ({}));
+        void notifyHotelAdmins({
+            title: restaurant ? 'New restaurant + hotel partner' : 'New hotel partner',
+            body: `${partner.name || 'A partner'} (${partner.phone || 'no phone'}) registered${restaurant ? ' for a hotel alongside their restaurant' : ''} and is waiting for approval.`,
+            type: 'partner_registered',
+            data: { partnerId: String(partner._id), link: '/hotel/admin/partners?view=requests' },
+        });
+    }
 
     return sendResponse(res, 200, 'KYC submitted', {
         partnerApprovalStatus: partner.partnerApprovalStatus,

@@ -8,6 +8,7 @@ import { PROPERTY_DOCUMENTS } from '../config/propertyDocumentRules.js';
 import emailService from '../services/emailService.js';
 import User from '../models/User.js'; // Needed to find Admins? Or Admin model
 import { findPlatformAdmin } from '../models/Admin.js';
+import { notifyHotelAdmins } from '../services/adminBell.js';
 
 /**
  * Normalise and check a seasonal rate list.
@@ -53,6 +54,12 @@ const validateSeasonalRates = (input) => {
 };
 
 const notifyAdminOfNewProperty = async (property) => {
+  void notifyHotelAdmins({
+    title: 'New property waiting for review',
+    body: `${property.propertyName || 'A property'} (${property.propertyType || 'stay'}) was submitted and needs approval.`,
+    type: 'property_submitted',
+    data: { propertyId: String(property._id), link: '/hotel/admin/properties?view=requests' },
+  });
   try {
     const admin = await findPlatformAdmin();
     if (admin && admin.email) {

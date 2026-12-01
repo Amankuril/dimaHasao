@@ -84,3 +84,46 @@ export const resolveCallerPhone = async (req) => {
 
     return '';
 };
+
+const last10 = (value) => String(value || '').replace(/\D/g, '').slice(-10);
+
+/**
+ * One sentence about the partner's OTHER business, for the approval/rejection
+ * push of one of them. A partner who applied for both got "approved!" with no
+ * word on the second, and could not tell whether to wait or sign in.
+ *
+ * @param {string} phone - the owner's phone (any format)
+ * @param {'restaurant'|'hotel'} decided - the business this push is about
+ * @param {'approved'|'rejected'} outcome - what happened to it
+ * @returns {Promise<string>} '' when there is no other business
+ */
+export const describeOtherPartnerBusiness = async (phone, decided, outcome) => {
+    const digits = last10(phone);
+    if (digits.length !== 10) return '';
+    try {
+        const { restaurant, hotelPartner } = await findPartnerProfilesByPhone(digits);
+        let otherLabel;
+        let otherStatus;
+        if (decided === 'restaurant') {
+            // A hotel partner who never finished onboarding has no hotel application yet.
+            if (!hotelPartner || !hotelPartner.onboardingComplete) return '';
+            otherLabel = 'hotel';
+            otherStatus = hotelPartner.partnerApprovalStatus || 'pending';
+        } else {
+            if (!restaurant) return '';
+            otherLabel = 'restaurant';
+            otherStatus = restaurant.status || 'pending';
+        }
+        const thisLabel = decided;
+        if (outcome === 'approved') {
+            if (otherStatus === 'approved') return `Both your restaurant and hotel are live: use the switch button to move between the two dashboards.`;
+            if (otherStatus === 'rejected') return `Your ${otherLabel} application was not approved; sign in to open your ${thisLabel} dashboard.`;
+            return `Your ${otherLabel} is still under review; sign in now to open your ${thisLabel} dashboard. We will notify you when the ${otherLabel} is approved.`;
+        }
+        if (otherStatus === 'approved') return `Your ${otherLabel} is approved: you can still sign in and use your ${otherLabel} dashboard.`;
+        if (otherStatus === 'rejected') return '';
+        return `Your ${otherLabel} is still under review; we will notify you when it is decided.`;
+    } catch {
+        return '';
+    }
+};

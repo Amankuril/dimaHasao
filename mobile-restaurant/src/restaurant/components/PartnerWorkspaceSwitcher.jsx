@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, AppState, PanResponder, StyleSheet, useWindowDimensions } from 'react-native';
+import { Animated, AppState, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import * as Notifications from 'expo-notifications';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePathname } from 'expo-router';
 import { ArrowLeftRight } from 'lucide-react-native';
@@ -23,6 +24,8 @@ const FLOW_SCREENS = ['/login', '/otp', '/signup', '/forgot-password', '/pending
 const isFlowScreen = (pathname = '') => FLOW_SCREENS.some((fragment) => String(pathname).includes(fragment));
 
 const POSITION_KEY = 'partner_switcher_position';
+// Set once the partner has seen (or used) the "switch dashboards" tip.
+const HINT_SEEN_KEY = 'partner_switcher_hint_seen';
 const SIZE = 56;
 const DRAG_THRESHOLD = 6;
 const EDGE_MARGIN = 12;
@@ -72,11 +75,34 @@ export default function PartnerWorkspaceSwitcher() {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') refresh();
     });
+    // While the app stays open: a slow poll, plus an immediate re-read when an
+    // approval push lands, so the second dashboard appears without signing in again.
+    const timer = setInterval(refresh, 30000);
+    const pushSub = Notifications.addNotificationReceivedListener((n) => {
+      const type = String(n?.request?.content?.data?.type || n?.request?.trigger?.remoteMessage?.data?.type || '');
+      if (/approved|approval/i.test(type)) refresh();
+    });
     return () => {
       alive = false;
       sub.remove();
+      clearInterval(timer);
+      pushSub.remove();
     };
   }, [awaitingApproval, updateUser, updateHotelUser]);
+
+  // One-time tip the first time the button shows: what it is and that it switches dashboards.
+  const [hintVisible, setHintVisible] = useState(false);
+  useEffect(() => {
+    if (!show) return undefined;
+    if (localStore.getItem(HINT_SEEN_KEY) === '1') return undefined;
+    const t = setTimeout(() => setHintVisible(true), 600);
+    return () => clearTimeout(t);
+  }, [show]);
+  const dismissHint = () => {
+    setHintVisible(false);
+    localStore.setItem(HINT_SEEN_KEY, '1');
+  };
+  const [btnPos, setBtnPos] = useState(null);
 
   const clamp = (x, y) => ({
     x: Math.min(Math.max(x, EDGE_MARGIN), width - SIZE - EDGE_MARGIN),
@@ -96,6 +122,7 @@ export default function PartnerWorkspaceSwitcher() {
     const next = clamp(spot.x, spot.y);
     current.current = next;
     pos.setValue(next);
+    setBtnPos(next);
     placed.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [show]);
@@ -121,10 +148,12 @@ export default function PartnerWorkspaceSwitcher() {
         },
         onPanResponderRelease: (_, g) => {
           if (Math.hypot(g.dx, g.dy) < DRAG_THRESHOLD) {
+            dismissHint();
             setActiveWorkspace(target);
             navigate(WORKSPACE_HOME[target]);
           } else {
             localStore.setItem(POSITION_KEY, JSON.stringify(current.current));
+            setBtnPos({ ...current.current });
           }
           setDragging(false);
         },
@@ -135,19 +164,66 @@ export default function PartnerWorkspaceSwitcher() {
   );
 
   if (!show) return null;
+  const hintWidth = Math.min(260, width - 2 * EDGE_MARGIN);
   return (
-    <Animated.View
-      {...responder.panHandlers}
-      accessibilityRole="button"
-      accessibilityLabel={`${label}. Drag to reposition.`}
-      style={[styles.btn, { transform: [...pos.getTranslateTransform(), { scale: dragging ? 1.04 : 1 }] }]}
-    >
-      <ArrowLeftRight size={20} color={color.goldOnDark} strokeWidth={2.25} />
-    </Animated.View>
+    <>
+      {hintVisible && btnPos && !dragging ? (
+        <Pressable
+          onPress={dismissHint}
+          accessibilityRole="button"
+          accessibilityLabel={`Tip: ${label}. Tap the round button to move between your restaurant and hotel dashboards. Tap to dismiss.`}
+          style={[
+            styles.hint,
+            {
+              width: hintWidth,
+              left: Math.min(Math.max(btnPos.x + SIZE - hintWidth, EDGE_MARGIN), width - hintWidth - EDGE_MARGIN),
+              top: Math.max(btnPos.y - 96, EDGE_MARGIN + insets.top),
+            },
+          ]}
+        >
+          <Text style={styles.hintTitle}>Switch dashboards</Text>
+          <Text style={styles.hintBody}>Tap this button to move between your restaurant and hotel. Drag it anywhere.</Text>
+          <View style={styles.hintTail} />
+        </Pressable>
+      ) : null}
+      <Animated.View
+        {...responder.panHandlers}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}. Drag to reposition.`}
+        style={[styles.btn, { transform: [...pos.getTranslateTransform(), { scale: dragging ? 1.04 : 1 }] }]}
+      >
+        <ArrowLeftRight size={20} color={color.goldOnDark} strokeWidth={2.25} />
+      </Animated.View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
+  hint: {
+    position: 'absolute',
+    zIndex: 1001,
+    elevation: 13,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: color.primaryDeep,
+    borderWidth: 1,
+    borderColor: color.gold,
+  },
+  hintTitle: { color: color.goldOnDark, fontSize: 14, fontFamily: 'Poppins_600SemiBold' },
+  hintBody: { color: '#FFFFFF', fontSize: 13, lineHeight: 18, marginTop: 2, fontFamily: 'Poppins_400Regular' },
+  hintTail: {
+    position: 'absolute',
+    bottom: -7,
+    right: SIZE / 2 - 7,
+    width: 14,
+    height: 14,
+    backgroundColor: color.primaryDeep,
+    borderRightWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: color.gold,
+    transform: [{ rotate: '45deg' }],
+  },
   btn: {
     position: 'absolute',
     left: 0,

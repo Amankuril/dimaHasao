@@ -10,6 +10,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from '../../lib/webRouter';
 import { isHotelAuthenticated, isModuleAuthenticated } from '../../restaurant/utils/auth';
 import { clearPartnerSessions } from '../../restaurant/utils/partnerSession';
+import { collectFcmTokenFast, persistModuleFcmToken } from '../../lib/push';
+import { userService as hotelUserService } from '../services/apiService';
 import { color, radii, space, type } from '../../theme';
 
 /*
@@ -100,10 +102,24 @@ export default function HotelUnderReview() {
 
     check();
 
+    // Save the device's push token now: it was only saved from the dashboard, which a
+    // partner under review never reaches, so the "you are approved" push had nowhere to go.
+    if (isHotelAuthenticated()) {
+      collectFcmTokenFast()
+        .then(({ fcmToken }) => (fcmToken ? hotelUserService.updateFcmToken(fcmToken, 'mobile') : null))
+        .catch(() => {});
+    }
+    if (isModuleAuthenticated('restaurant')) persistModuleFcmToken('restaurant').catch(() => {});
+
+    // Open the dashboard the moment the admin approves, while the app stays open too.
+    const timer = setInterval(check, 20000);
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') check();
     });
-    return () => sub.remove();
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
   }, [check, navigate]);
 
   const signOut = async () => {
