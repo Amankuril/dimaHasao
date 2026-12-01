@@ -21,7 +21,7 @@ export default function HelpSupportOptions() {
 
   return (
     <View style={{ flex: 1, backgroundColor: DT.bg }}>
-    <ScreenHeader title="Help & Support" subtitle="We are here for you" onBack={() => navigate(`${routePrefix}/profile`)} />
+    <ScreenHeader title="Help & Support" subtitle="We are here for you" onBack={() => navigate(-1)} />
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingTop: 20, paddingBottom: 24 + insets.bottom }}>
       <View style={{ gap: 16 }}>
         {options.map(({ title, sub, Icon, color, bg, to }) => (

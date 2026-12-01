@@ -644,10 +644,11 @@ export function useActiveTrip() {
       payment: effectiveState?.paymentMethod || 'Online'
   } : {
       user: {
-          name: liveRaw.user?.name || liveRequest?.user?.name || 'Passenger',
+          // Booked for someone else: show and call that person.
+          name: liveRaw.passenger?.name || liveRequest?.raw?.passenger?.name || liveRaw.user?.name || liveRequest?.user?.name || 'Passenger',
           // Only a real rating; the old '4.8' fallback showed every rider as rated.
           rating: liveRaw.user?.rating || liveRequest?.user?.rating || '',
-          phone: liveRaw.user?.phone || liveRequest?.user?.phone || '',
+          phone: liveRaw.passenger?.phone || liveRequest?.raw?.passenger?.phone || liveRaw.user?.phone || liveRequest?.user?.phone || '',
       },
       pickup: getAreaName(liveRaw.pickupAddress || liveRequest?.pickup, formatAddressFromPoint(liveRaw.pickupLocation, 'Pickup area')),
       drop: getAreaName(liveRaw.dropAddress || liveRequest?.drop, formatAddressFromPoint(liveRaw.dropLocation, 'Drop area')),

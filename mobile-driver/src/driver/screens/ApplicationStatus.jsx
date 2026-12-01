@@ -100,7 +100,7 @@ export default function ApplicationStatus() {
           variant="outline"
           title={up('Contact Support')}
           accessibilityLabel="Contact Support"
-          onPress={() => navigate('/taxi/driver/support')}
+          onPress={() => navigate('/taxi/driver/help-support')}
           icon={<HelpCircle size={20} strokeWidth={2.5} color={DT.muted} />}
           style={styles.maxW}
         />

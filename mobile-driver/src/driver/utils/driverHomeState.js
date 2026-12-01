@@ -98,10 +98,12 @@ export const createScheduledRidePreview = (ride) => ({
   pickup: ride.pickupAddress || 'Pickup point',
   drop: ride.dropAddress || 'Drop point',
   scheduledAt: ride.scheduledAt || null,
+  // A ride booked for someone else: the driver deals with that person.
   customer: {
-    name: ride.user?.name || 'Customer',
-    phone: ride.user?.phone || '',
+    name: ride.passenger?.name || ride.user?.name || 'Customer',
+    phone: ride.passenger?.phone || ride.user?.phone || '',
   },
+  bookedBy: ride.passenger?.name || ride.passenger?.phone ? (ride.user?.name || '') : '',
   driverId: ride.driverId || '',
   isAssignedToCurrentDriver: Boolean(ride.isAssignedToCurrentDriver),
   raw: {
@@ -111,6 +113,7 @@ export const createScheduledRidePreview = (ride) => ({
     parcel: ride.parcel || null,
     intercity: ride.intercity || null,
     user: ride.user || null,
+    passenger: ride.passenger || null,
     pickupAddress: ride.pickupAddress || '',
     dropAddress: ride.dropAddress || '',
     scheduledAt: ride.scheduledAt || null,

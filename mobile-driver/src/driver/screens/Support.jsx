@@ -41,7 +41,7 @@ export default function DriverSupport() {
 
   return (
     <View style={{ flex: 1, backgroundColor: DT.bg }}>
-      <ScreenHeader title="Support" subtitle="FAQs, tickets and chat" onBack={() => navigate(`${routePrefix}/profile`)} />
+      <ScreenHeader title="Support" subtitle="FAQs, tickets and chat" onBack={() => navigate(-1)} />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingTop: 20, paddingBottom: 32 + insets.bottom }}>
         <View style={{ gap: 24 }}>
           <View style={[styles.search, searchFocused ? { borderColor: DT.brand } : null]}>
