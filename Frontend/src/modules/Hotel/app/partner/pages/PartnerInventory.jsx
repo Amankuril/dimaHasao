@@ -112,13 +112,16 @@ const PartnerInventory = () => {
                 const total = selectedRoom?.totalInventory || 0;
 
                 for (let d = 1; d <= daysInMonth; d++) {
-                    const dateObj = new Date(year, month, d);
+                    // Days compared as India-time YYYY-MM-DD: "2026-12-05" is stored as
+                    // 00:00 UTC (05:30 IST), and comparing instants put it on the 6th.
+                    const dayOf = (v) => new Date(new Date(v).getTime() + 330 * 60 * 1000).toISOString().slice(0, 10);
+                    const dateObj = dayOf(Date.UTC(year, month, d));
                     let blockedCount = 0;
 
                     if (ledgerRes.entries) {
                         ledgerRes.entries.forEach(entry => {
-                            const start = new Date(entry.startDate);
-                            const end = new Date(entry.endDate);
+                            const start = dayOf(entry.startDate);
+                            const end = dayOf(entry.endDate);
                             // Check overlap: simple [start, end) logic
                             // Standard hotel logic: check-in day counts, check-out day is free
                             // If block is 1st to 2nd, it blocks the 1st.

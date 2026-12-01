@@ -98,6 +98,7 @@ const BookingInvoice = ({ invoice, onClose }) => {
                         </p>
                         <p className="text-xs text-gray-500">
                             {stay?.totalNights} night{stay?.totalNights === 1 ? '' : 's'}
+                            {Number(stay?.rooms) > 0 ? ` · ${stay.rooms} ${stay.bookingUnit === 'entire' ? 'unit' : 'room'}${Number(stay.rooms) === 1 ? '' : 's'}` : ''}
                             {stay?.roomType ? ` · ${stay.roomType}` : ''}
                         </p>
                         {(stay?.adults != null || stay?.children != null) && (

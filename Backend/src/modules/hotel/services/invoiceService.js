@@ -62,15 +62,15 @@ export const buildInvoice = ({ booking, property, roomType, guest, partner, sett
         })),
     ];
 
-    if (extraCharges > 0) {
-        lineItems.push({
-            kind: 'extra',
-            description: 'Extra guest charges',
-            date: null,
-            units: 1,
-            rate: extraCharges,
-            amount: extraCharges,
-        });
+    // Extra adults and children separately when the booking stored the split
+    // (extraAdultPrice / extraChildPrice hold each stay total, not a per-night rate).
+    const extraAdults = money(booking?.extraAdultPrice);
+    const extraChildren = money(booking?.extraChildPrice);
+    const extraParts = extraAdults + extraChildren === extraCharges && extraCharges > 0
+        ? [['Extra adults', extraAdults], ['Children', extraChildren]].filter(([, amount]) => amount > 0)
+        : extraCharges > 0 ? [['Extra guest charges', extraCharges]] : [];
+    for (const [description, amount] of extraParts) {
+        lineItems.push({ kind: 'extra', description, date: null, units: 1, rate: amount, amount });
     }
 
     return {
@@ -101,6 +101,7 @@ export const buildInvoice = ({ booking, property, roomType, guest, partner, sett
             totalNights: Number(booking?.totalNights) || nights.length,
             roomType: roomType?.name || null,
             bookingUnit: booking?.bookingUnit || 'room',
+            rooms: Number(booking?.rooms || nights[0]?.units || 1),
             adults: booking?.guests?.adults ?? null,
             children: booking?.guests?.children ?? null,
         },

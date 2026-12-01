@@ -86,7 +86,7 @@ const PartnerRevenueReport = () => {
                     </button>
                     <div className="flex-1">
                         <h1 className="text-xl font-black text-gray-900">Revenue Report</h1>
-                        <p className="text-xs text-gray-500">Paid bookings only</p>
+                        <p className="text-xs text-gray-500">Online and pay-at-hotel stays</p>
                     </div>
                     <button
                         type="button"
@@ -123,9 +123,13 @@ const PartnerRevenueReport = () => {
                     <>
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                             {[
-                                ['Bookings', totals.bookings, 'text-gray-900'],
-                                ['Gross collected', currency(totals.gross), 'text-gray-900'],
-                                ['Platform commission', currency(totals.commission), 'text-amber-700'],
+                                ['Bookings', `${totals.bookings}${totals.atHotelBookings ? ` (${totals.atHotelBookings} at hotel)` : ''}`, 'text-gray-900'],
+                                ['Guest paid (incl. GST)', currency(totals.gross), 'text-gray-900'],
+                                ['Paid online', currency(totals.paidOnline || 0), 'text-gray-900'],
+                                ['Collected at hotel', currency(totals.collectedAtHotel || 0), 'text-gray-900'],
+                                ['GST', `− ${currency(totals.taxes)}`, 'text-gray-600'],
+                                ['Coupons (paid by platform)', `+ ${currency(totals.discount)}`, 'text-gray-600'],
+                                ['Platform commission', `− ${currency(totals.commission)}`, 'text-amber-700'],
                                 ['Your payout', currency(totals.payout), 'text-[#0a4d2b]'],
                             ].map(([label, value, tone]) => (
                                 <div key={label} className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm">

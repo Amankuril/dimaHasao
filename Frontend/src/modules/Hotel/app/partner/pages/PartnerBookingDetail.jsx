@@ -108,6 +108,7 @@ const PartnerBookingDetail = () => {
   const user = booking.userId || {};
   const property = booking.propertyId || {};
   const room = booking.roomTypeId || {};
+  const roomCount = Number(booking.rooms || booking.nightlyBreakdown?.[0]?.units || 1);
 
   const isPayAtHotel = booking.paymentStatus !== 'paid';
   const canMarkPaid = isPayAtHotel && ['confirmed', 'checked_in'].includes(booking.bookingStatus);
@@ -248,7 +249,7 @@ const PartnerBookingDetail = () => {
             </div>
             <div className="text-right">
               <p className="text-xs text-gray-900 font-bold">
-                {booking.bookingUnit === 'entire' ? '1 Unit' : '1 Room'}
+                {roomCount} {booking.bookingUnit === 'entire' ? 'Unit' : 'Room'}{roomCount !== 1 ? 's' : ''}
               </p>
               <p className="text-[10px] text-gray-500 font-medium">
                 {booking.totalNights} {durationLabel}
