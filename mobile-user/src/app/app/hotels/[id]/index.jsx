@@ -9,7 +9,9 @@ import { Header, PatternDivider } from '../../../../components/dh/Header';
 import { HotelGallery, RoomCard } from '../../../../components/dh/hotel';
 import { GreenButton, Panel, PanelTitle, Pulse, SegTabs, Stars, StateBlock, dhs } from '../../../../components/dh/ui';
 import { useBooking } from '../../../../context/BookingContext';
-import { fetchHotelById } from '../../../../api/dh/hotelApi';
+import { fetchHotelById, fetchReviewEligibility } from '../../../../api/dh/hotelApi';
+import ReviewSheet from '../../../../components/dh/ReviewSheet';
+import { useAuth } from '../../../../context/AuthContext';
 import { color, elevation, radii, space, type } from '../../../../theme';
 
 // Web: DimaHasao/pages/HotelDetailScreen.jsx (/app/hotels/:id)
@@ -28,6 +30,29 @@ export default function HotelDetailScreen() {
   const nights = Math.min(30, Math.max(1, parseInt(params.nights, 10) || 1));
   const guests = Math.min(20, Math.max(1, parseInt(params.guests, 10) || 2));
   const [activeTab, setActiveTab] = useState('rooms'); // 'rooms' | 'about' | 'reviews'
+  const { signedIn } = useAuth();
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [checkingReview, setCheckingReview] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  // Opens the form when this guest's stay here is over; otherwise says why not.
+  const openReview = async () => {
+    if (!signedIn) {
+      showToast('Sign in to review your stay');
+      router.push('/app/login');
+      return;
+    }
+    setCheckingReview(true);
+    try {
+      const result = await fetchReviewEligibility(id);
+      if (result?.canReview) setReviewOpen(true);
+      else showToast(result?.message || 'You can review this stay after you check out.');
+    } catch (err) {
+      showToast(err?.response?.data?.message || 'Could not open the review form. Please try again.');
+    } finally {
+      setCheckingReview(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -57,7 +82,7 @@ export default function HotelDetailScreen() {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, reloadKey]);
 
   if (loading) {
     return (
@@ -249,7 +274,7 @@ export default function HotelDetailScreen() {
                     <Text style={styles.totalRatings}>{hotel.reviewCount} total ratings</Text>
                   </View>
                 </View>
-                <GreenButton size="sm" variant="outline" fullWidth={false} title="Write review" onPress={() => showToast('Review form opens after completed stay')} />
+                <GreenButton size="sm" variant="outline" fullWidth={false} title="Write review" loading={checkingReview} loadingTitle="Checking…" onPress={openReview} />
               </Panel>
 
               {hotel.reviews.map((rev) => (
@@ -273,6 +298,17 @@ export default function HotelDetailScreen() {
           ) : null}
         </View>
       </ScrollView>
+      <ReviewSheet
+        visible={reviewOpen}
+        onClose={() => setReviewOpen(false)}
+        propertyId={id}
+        propertyName={hotel?.name}
+        onSubmitted={() => {
+          setReviewOpen(false);
+          showToast('Thanks! Your review is posted.');
+          setReloadKey((k) => k + 1);
+        }}
+      />
 
       <View style={[styles.bar, { paddingBottom: space.md + insets.bottom }]}>
         <View style={{ flex: 1, minWidth: 0 }}>

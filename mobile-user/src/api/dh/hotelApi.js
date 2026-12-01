@@ -248,6 +248,14 @@ export const fetchHotelById = (id) => {
 
 const unwrap = (res) => res?.data?.data ?? res?.data ?? {};
 
+/** Offers this guest can still use (the server drops ones they have used up). */
+export const fetchHotelOffers = async () => {
+  const res = await apiClient.get('/hotel/offers');
+  const body = res?.data;
+  const list = Array.isArray(body) ? body : Array.isArray(body?.data) ? body.data : Array.isArray(body?.offers) ? body.offers : [];
+  return list.filter((o) => o && o.code);
+};
+
 /**
  * What the stay costs. Server-computed, including seasonal nightly rates,
  * coupons and availability — the screen displays this and never derives a
@@ -315,7 +323,7 @@ export const adaptBooking = (booking = {}) => {
     checkIn: stayDate(booking.checkInDate),
     checkOut: stayDate(booking.checkOutDate),
     nights: Number(booking.totalNights) || 0,
-    roomCount: Number(booking.guests?.rooms) || 1,
+    roomCount: Number(booking.rooms || booking.nightlyBreakdown?.[0]?.units) || 1,
     guests: guestLabel(booking.guests),
     totalAmount: Number(booking.totalAmount) || 0,
     paymentMethod: booking.paymentMethod === 'pay_at_hotel' ? 'Pay at Property' : 'Online',
@@ -337,6 +345,29 @@ export const cancelHotelBooking = async (bookingRef, reason = 'Cancelled by gues
   // showing "Confirmed" after the server had cancelled it.
   invalidate('hotel:bookings');
   return res?.data || {};
+};
+
+/**
+ * The guest closed the payment sheet: free the room the unpaid booking was
+ * holding now, instead of when the hold times out. Best effort.
+ */
+export const releaseHotelHold = async (bookingId) => {
+  try {
+    await apiClient.post(`/hotel/bookings/${encodeURIComponent(bookingId)}/release-hold`);
+  } catch {
+    /* the server's sweep releases it anyway */
+  }
+};
+
+/** May the signed-in guest review this property? { canReview, reason, message }. */
+export const fetchReviewEligibility = async (propertyId) =>
+  unwrap(await apiClient.get(`/hotel/reviews/eligibility/${encodeURIComponent(propertyId)}`));
+
+/** Post a review; the server checks the stay is over. Clears the cached property so the new review shows. */
+export const submitHotelReview = async ({ propertyId, rating, comment }) => {
+  const result = unwrap(await apiClient.post('/hotel/reviews', { propertyId, rating, comment }));
+  invalidate('hotel:property', 'hotel:properties');
+  return result;
 };
 
 export const fetchMyHotelBookings = () =>

@@ -1,6 +1,47 @@
 import Review from '../models/Review.js';
 import Property from '../models/Property.js';
 import mongoose from 'mongoose';
+import Booking from '../models/Booking.js';
+
+/*
+ * Who may review a stay: a guest whose stay at this property is over.
+ * Checked out, or the check-out date has passed on a booking that was paid
+ * (online, or pay-at-hotel) and not cancelled. createReview took anyone's
+ * review for any property before; the app's button was a fixed toast.
+ */
+const PAID_OR_AT_HOTEL = { $or: [{ paymentStatus: 'paid' }, { paymentMethod: 'pay_at_hotel' }] };
+const findReviewableStay = (userId, propertyId) =>
+  Booking.findOne({
+    userId,
+    propertyId,
+    $or: [
+      { bookingStatus: { $in: ['checked_out', 'completed'] } },
+      { bookingStatus: { $in: ['confirmed', 'checked_in'] }, checkOutDate: { $lt: new Date() }, ...PAID_OR_AT_HOTEL },
+    ],
+  }).sort({ checkOutDate: -1 }).select('_id bookingId checkOutDate').lean();
+
+/** GET /reviews/eligibility/:propertyId — may the signed-in guest review this property? */
+export const getReviewEligibility = async (req, res) => {
+  try {
+    const { propertyId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(propertyId)) return res.status(404).json({ message: 'Property not found' });
+    if (await Review.exists({ userId: req.user._id, propertyId })) {
+      return res.json({ canReview: false, reason: 'already_reviewed', message: 'You have already reviewed this stay.' });
+    }
+    const stay = await findReviewableStay(req.user._id, propertyId);
+    if (!stay) {
+      const upcoming = await Booking.exists({ userId: req.user._id, propertyId, bookingStatus: { $in: ['confirmed', 'checked_in'] } });
+      return res.json({
+        canReview: false,
+        reason: upcoming ? 'stay_not_over' : 'no_stay',
+        message: upcoming ? 'You can review this stay after you check out.' : 'Only guests who have stayed here can write a review.',
+      });
+    }
+    res.json({ canReview: true, bookingId: String(stay._id) });
+  } catch (e) {
+    res.status(500).json({ message: 'Could not check review eligibility' });
+  }
+};
 
 export const getPropertyReviews = async (req, res) => {
   try {
@@ -23,18 +64,29 @@ export const createReview = async (req, res) => {
       return res.status(400).json({ message: 'Property ID and Rating are required' });
     }
 
+    const stars = Math.round(Number(rating));
+    if (!Number.isFinite(stars) || stars < 1 || stars > 5) {
+      return res.status(400).json({ message: 'Rating must be between 1 and 5' });
+    }
+    if (!mongoose.Types.ObjectId.isValid(propertyId)) return res.status(404).json({ message: 'Property not found' });
+
     // Check if user already reviewed this property
     const existingReview = await Review.findOne({ userId: req.user._id, propertyId });
     if (existingReview) {
       return res.status(400).json({ message: 'You have already submitted a review for this property' });
     }
 
+    const stay = await findReviewableStay(req.user._id, propertyId);
+    if (!stay) {
+      return res.status(403).json({ message: 'You can review a stay after you check out.' });
+    }
+
     const review = await Review.create({
       userId: req.user._id,
       propertyId,
-      bookingId,
-      rating,
-      comment,
+      bookingId: stay._id || bookingId,
+      rating: stars,
+      comment: String(comment || '').trim().slice(0, 2000),
       status: 'approved'
     });
     console.log('Review created:', review._id);

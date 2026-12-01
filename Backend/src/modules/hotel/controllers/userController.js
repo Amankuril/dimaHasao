@@ -204,10 +204,20 @@ export const updateFcmToken = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Please provide FCM token' });
     }
 
-    const targetPlatform = platform === 'app' ? 'app' : 'web';
+    const targetPlatform = (platform === 'app' || platform === 'mobile') ? 'app' : 'web';
 
     // Try to find user first
     let user = await User.findById(req.user._id);
+
+    // Guests are the platform's shared user record: phone tokens in
+    // fcmTokenMobile, web tokens in the fcmTokens array (what hotel pushes
+    // read, see notifications/owners.js). Writing { app, web } into that
+    // string array here corrupted it.
+    if (user) {
+      const field = targetPlatform === 'app' ? 'fcmTokenMobile' : 'fcmTokens';
+      await User.updateOne({ _id: user._id }, { $addToSet: { [field]: String(fcmToken) } });
+      return res.json({ success: true, message: `FCM token updated successfully for ${targetPlatform} platform`, data: { platform: targetPlatform, tokenUpdated: true } });
+    }
 
     // If not found, check Partner model
     if (!user) {

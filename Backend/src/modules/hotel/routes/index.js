@@ -16,6 +16,8 @@ import hotelRoutes from './hotelRoutes.js';
 import categoryRoutes from './categoryRoutes.js';
 import supportRoutes from './supportRoutes.js';
 import faqRoutes from './faqRoutes.js';
+import contactRoutes from './contactRoutes.js';
+import infoRoutes from './infoRoutes.js';
 
 // Hotel / property module (ported from Dima Hasao). Sub-paths mirror the original
 // service so the partner panel and admin screens keep working unchanged; the
@@ -41,5 +43,7 @@ hotelRouter.use('/partners', hotelRoutes);
 hotelRouter.use('/categories', categoryRoutes);
 hotelRouter.use('/faqs', faqRoutes);
 hotelRouter.use('/support', supportRoutes);
+hotelRouter.use('/contact', contactRoutes);
+hotelRouter.use('/info', infoRoutes);
 
 export default hotelRouter;

@@ -908,7 +908,8 @@ export const faqService = {
       keyFor('hotel:faqs', audience),
       async () => {
         const response = await api.get(`/faqs?audience=${audience}`);
-        return response.data;
+        // The server answers { success, faqs }; screens map the list.
+        return Array.isArray(response.data?.faqs) ? response.data.faqs : [];
       },
       { ttl: TTL.CATALOGUE },
     ).catch((error) => {
