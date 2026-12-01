@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Plus, Share2, Store, UtensilsCrossed, X } from 'lucide-react-native';
@@ -89,7 +89,7 @@ export default function Collections() {
       </ScrollView>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.overlay}>
+        <KeyboardAvoidingView behavior="padding" style={styles.overlay}>
           <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close" />
           <View style={styles.modal}>
             <View style={styles.mHead}>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Camera, Check, CheckCircle2, Mail, Phone, User } from 'lucide-react-native';
 import Img from '../../components/Img';
@@ -134,7 +134,7 @@ export default function EditProfile() {
   const shownImage = imagePreview || driver?.profileImage;
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={st.root}>
+    <KeyboardAvoidingView behavior="padding" style={st.root}>
       <ScreenHeader title="Edit profile" subtitle="Update your personal details" onBack={() => navigate(`${routePrefix}/profile`)} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 24, paddingBottom: 24 + insets.bottom }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={{ gap: 24 }}>

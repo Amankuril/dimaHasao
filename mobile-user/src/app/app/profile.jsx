@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Image from '../../components/Img';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -243,7 +243,7 @@ export default function ProfileScreen() {
       </ScrollView>
 
       <Dialog visible={isEditing} onClose={() => setIsEditing(false)} panelStyle={styles.modal}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView behavior="padding">
           <View style={[dhs.row, { justifyContent: 'space-between', gap: space.sm, marginBottom: space.lg }]}>
             <Text style={styles.modalTitle} accessibilityRole="header">
               Edit tourist profile

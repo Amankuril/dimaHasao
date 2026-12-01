@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Check, MapPin, PenLine, Search } from 'lucide-react-native';
 import { Press } from '../../components/ui';
@@ -120,7 +120,7 @@ export default function SelectAddress() {
   };
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.screen}>
+    <KeyboardAvoidingView behavior="padding" style={styles.screen}>
       <View style={styles.header}>
         <IconButton icon={ArrowLeft} label="Back" onPress={() => navigateTo(from)} />
         <View style={{ flex: 1, minWidth: 0 }}>

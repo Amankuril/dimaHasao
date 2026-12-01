@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet } from 'react-native';
 import { ArrowRight } from 'lucide-react-native';
 import { color, space } from '../../theme';
 import StepWrapper from '../components/StepWrapper';
@@ -37,7 +37,7 @@ const AddResortWizard = () => {
   const Body = STEP_COMPONENTS[step];
 
   return (
-    <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={styles.root} behavior="padding">
       <WizardHeader title={isComplete ? 'Complete' : stepMeta?.title || ''} subtitle={isComplete ? 'Registration submitted' : `Step ${step} of 9`} onBack={w.handleBack} onClose={w.handleExit} />
 
       {!isComplete && <StepRail steps={WIZARD_STEPS} step={step} showLabels={isSm} />}

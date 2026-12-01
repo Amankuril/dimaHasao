@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePathname } from 'expo-router';
 import { ArrowLeft, FileText, Info } from 'lucide-react-native';
@@ -122,7 +122,7 @@ export default function SubmitComplaint() {
   );
 
   return (
-    <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={styles.page} behavior="padding">
       <View style={styles.header}>
         <IconButton icon={ArrowLeft} label="Back" onPress={goBack} />
         <Text style={[type.heading, { color: color.text, flex: 1 }]} numberOfLines={1} accessibilityRole="header">

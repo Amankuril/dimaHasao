@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Linking, Modal, Pressable, StyleSheet, Text, TextInput, View, KeyboardAvoidingView, Platform } from 'react-native';
+import { ActivityIndicator, FlatList, Linking, Modal, Pressable, StyleSheet, Text, TextInput, View, KeyboardAvoidingView } from 'react-native';
 import { router } from 'expo-router';
 import { AlertCircle, ArrowDownLeft, ArrowUpRight, CheckCircle2, ChevronRight, Gift, History, Info, Plus, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -253,7 +253,7 @@ export default function Wallet() {
       />
 
       <Modal visible={showAdd} transparent animationType="slide" onRequestClose={() => setShowAdd(false)} statusBarTranslucent>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={st.modalWrap}>
+        <KeyboardAvoidingView behavior="padding" style={st.modalWrap}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowAdd(false)} accessibilityLabel="Close" />
           <View style={[st.sheet, { paddingBottom: space.xxl + insets.bottom }]}>
             <View style={st.sheetHead}>

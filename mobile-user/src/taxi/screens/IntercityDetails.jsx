@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BackHandler, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BackHandler, Keyboard, KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MapView, { PROVIDER_GOOGLE } from 'react-native-maps';
 import { ArrowLeft, Check, ChevronRight, LocateFixed, MapPin, MapPinned, Search, ShieldCheck, X } from 'lucide-react-native';
@@ -231,7 +231,7 @@ function Details({ h }) {
         </View>
       </View>
 
-      <KeyboardAvoidingView ref={kavRef} onLayout={measureKav} keyboardVerticalOffset={kavOffset} style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView ref={kavRef} onLayout={measureKav} keyboardVerticalOffset={kavOffset} style={{ flex: 1 }} behavior="padding">
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           <View style={styles.card}>
             {addressField('pickup')}

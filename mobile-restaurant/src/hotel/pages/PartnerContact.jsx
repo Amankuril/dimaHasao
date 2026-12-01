@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AlertCircle, CheckCircle2, Mail, Phone, Send } from 'lucide-react-native';
 import { Button, Card, ListRow, SectionHeader } from '../../components/ds';
@@ -66,7 +66,7 @@ const PartnerContact = () => {
     <View style={{ flex: 1, backgroundColor: color.bg }}>
       <PartnerHeader title="Contact Partner Support" subtitle="Reach the Dima Hasao team" />
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView contentContainerStyle={{ paddingBottom: space.xxxl + insets.bottom }} keyboardShouldPersistTaps="handled">
           <View style={{ maxWidth: 768, width: '100%', alignSelf: 'center', padding: space.lg, gap: space.lg }}>
             {partnerSupportEmail || partnerSupportPhone ? (

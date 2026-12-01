@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AlertTriangle, CheckCircle2, Phone, RefreshCw, Shield, X } from 'lucide-react-native';
 import { Dialog } from '../../../components/kit';
@@ -97,7 +97,7 @@ export default function ReportSafetyEmergency() {
   const submitDisabled = tooShort || isSubmitting;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.bg }} behavior="padding">
       <PageHeader title="Report an Emergency" onBack={goBack} />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: NAV_CLEARANCE + space.lg + insets.bottom }]} keyboardShouldPersistTaps="handled">
         <View style={styles.emergency}>

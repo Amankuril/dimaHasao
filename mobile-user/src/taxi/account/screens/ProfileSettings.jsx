@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { readAsStringAsync } from 'expo-file-system/legacy';
 import { Camera, CheckCircle2, ImagePlus, Mail, Smartphone, User } from 'lucide-react-native';
@@ -108,7 +108,7 @@ export default function ProfileSettings() {
   }
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={st.flex}>
+    <KeyboardAvoidingView behavior="padding" style={st.flex}>
       <PageTitle title="Your profile" subtitle="Account settings" onBack={() => router.navigate('/taxi/user/profile')} />
 
       <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={st.content}>

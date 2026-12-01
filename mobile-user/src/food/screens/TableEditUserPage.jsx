@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ArrowLeft, CheckCircle2, Phone, User } from 'lucide-react-native';
 import { Button, Card, IconButton } from '../../components/ds';
 import { navigateTo, useLocation } from '../../lib/webRouter';
@@ -63,7 +63,7 @@ export default function TableEditUserPage() {
   const active = hasChanged && !saving;
 
   return (
-    <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={styles.page} behavior="padding">
       <View style={styles.header}>
         <IconButton icon={ArrowLeft} label="Back" variant="soft" onPress={back} />
         <Text style={styles.title} accessibilityRole="header">

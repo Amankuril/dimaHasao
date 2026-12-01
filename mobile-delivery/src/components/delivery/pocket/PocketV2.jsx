@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Animated, Easing, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import Svg, { Circle } from 'react-native-svg';
@@ -460,7 +460,7 @@ export default function PocketV2() {
       </View>
 
       <BottomSheet visible={showDepositPopup} onClose={closeDepositPopup} backdrop={color.overlay} blur={8} spring={{ stiffness: 200, damping: 25 }}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView behavior="padding">
           <View style={[styles.sheet, { maxHeight: windowHeight * 0.92 }]}>
             <Press onPress={closeDepositPopup} scale={1} accessibilityLabel="Close deposit sheet" style={styles.sheetHandle}>
               <View style={styles.sheetBar} />

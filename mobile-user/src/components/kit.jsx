@@ -10,6 +10,7 @@ import { Press } from './ui';
 import { errorText } from '../lib/apiError';
 import { color, ff, radii, space, tw, type } from '../theme';
 import { useAnimatedValue } from '../lib/useAnimatedValue';
+import { useKeyboardHeight } from '../lib/useKeyboard';
 
 /** `bg-gradient-to-r ... bg-clip-text text-transparent` */
 export function GradientText({ colors, style, children, start = { x: 0, y: 0 }, end = { x: 1, y: 0 } }) {
@@ -57,6 +58,8 @@ export function BottomSheet({
   blur = 0,
 }) {
   const { height } = useWindowDimensions();
+  // Edge-to-edge Modal: Android doesn't resize it for the keyboard, so the sheet lifts itself.
+  const keyboard = useKeyboardHeight();
   const y = useAnimatedValue(height);
   const fade = useAnimatedValue(0);
   const [mounted, setMounted] = useState(visible);
@@ -80,12 +83,12 @@ export function BottomSheet({
   if (!mounted) return null;
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      <View style={styles.sheetWrap}>
+      <View style={[styles.sheetWrap, keyboard ? { paddingBottom: keyboard } : null]}>
         <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}>
           {blur ? <BlurView intensity={blur * 4} tint="dark" style={StyleSheet.absoluteFill} experimentalBlurMethod="dimezisBlurView" /> : null}
           <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: backdrop }]} onPress={closeOnBackdrop ? onClose : undefined} accessibilityLabel="Close" />
         </Animated.View>
-        <Animated.View style={[{ transform: [{ translateY: y }] }, panelStyle]}>{children}</Animated.View>
+        <Animated.View style={[{ transform: [{ translateY: y }] }, panelStyle, keyboard ? { maxHeight: height - keyboard - 48 } : null]}>{children}</Animated.View>
       </View>
     </Modal>
   );

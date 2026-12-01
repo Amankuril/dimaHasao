@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 // Resolves the API's site-relative /uploads/... paths (the plain RN Image
 // rendered them blank: no host).
 import Image from '../../components/Img';
@@ -276,7 +276,7 @@ const PartnerProfile = () => {
       {/* Custom Header */}
       <PartnerHeader />
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView contentContainerStyle={{ paddingBottom: space.xxxl + insets.bottom }} keyboardShouldPersistTaps="handled">
           <View style={{ maxWidth: 576, width: '100%', alignSelf: 'center', padding: space.lg, gap: space.lg }}>
             {/* Avatar Section */}

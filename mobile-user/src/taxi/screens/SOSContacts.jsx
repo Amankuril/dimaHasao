@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AlertTriangle, CheckCircle2, Phone, Plus, ShieldAlert, Trash2, User, X } from 'lucide-react-native';
 import { BottomSheet, Dialog } from '../../components/kit';
@@ -172,7 +172,7 @@ export default function SOSContacts() {
       </ScrollView>
 
       <BottomSheet visible={showAddSheet} onClose={() => setShowAddSheet(false)} backdrop={color.overlay} spring={{ stiffness: 320, damping: 26 }} panelStyle={styles.sheet}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ paddingBottom: space.xxl + insets.bottom }}>
+        <KeyboardAvoidingView behavior="padding" style={{ paddingBottom: space.xxl + insets.bottom }}>
           <View style={styles.handle} />
           <View style={styles.sheetHead}>
             <Text style={[type.heading, styles.grow, { color: color.text }]} accessibilityRole="header">Add SOS contact</Text>

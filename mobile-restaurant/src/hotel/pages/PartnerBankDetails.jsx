@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Building2, CreditCard, Edit, Info, Landmark, Save, Trash2, User } from 'lucide-react-native';
 import { Button, Card, StatusBadge } from '../../components/ds';
@@ -175,7 +175,7 @@ const PartnerBankDetails = () => {
     <View style={{ flex: 1, backgroundColor: color.bg }}>
       <HeritageHeader title="Bank account" subtitle="Manage your payout account" onBack={() => navigate(-1)} />
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxl + (isEditing ? 0 : insets.bottom) }} keyboardShouldPersistTaps="handled">
           <View style={{ maxWidth: 448, width: '100%', alignSelf: 'center', gap: space.lg }}>
             <Card style={{ gap: space.lg }}>

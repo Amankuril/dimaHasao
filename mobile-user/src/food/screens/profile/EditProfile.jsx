@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Camera, Check, ChevronDown, Image as ImageIcon, Pencil, ShieldCheck, Trash2, X } from 'lucide-react-native';
 import Image from '../../../components/Img';
@@ -203,7 +203,7 @@ export default function EditProfile() {
   const genderLabel = genderOptions.find((o) => o.value === formData.gender)?.label;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.bg }} behavior="padding">
       <PageHeader title="Your Profile" onBack={goBack} />
 
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space.lg, paddingBottom: NAV_CLEARANCE + space.xxl + insets.bottom }}>

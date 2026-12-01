@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Animated, FlatList, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Animated, FlatList, KeyboardAvoidingView, Linking, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Phone, Send, Smile } from 'lucide-react-native';
 import { Spinner } from '../../../../components/ui';
@@ -167,7 +167,7 @@ export default function Chat() {
   if (isAdminChat && hasLiveToken) {
     return (
       <View style={st.screen}>
-        <KeyboardAvoidingView ref={kavRef} onLayout={measureKav} keyboardVerticalOffset={kavOffset} behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, paddingTop: insets.top + space.lg, paddingBottom: insets.bottom + space.lg, paddingHorizontal: space.lg }}>
+        <KeyboardAvoidingView ref={kavRef} onLayout={measureKav} keyboardVerticalOffset={kavOffset} behavior="padding" style={{ flex: 1, paddingTop: insets.top + space.lg, paddingBottom: insets.bottom + space.lg, paddingHorizontal: space.lg }}>
           <View style={st.adminHead}>
             <IconButton icon={ArrowLeft} label="Go back" onPress={() => goBack()} style={st.backBtn} />
             <View style={{ alignItems: 'flex-end' }}>
@@ -220,7 +220,7 @@ export default function Chat() {
 
   return (
     <View style={st.screen}>
-      <KeyboardAvoidingView ref={kavRef} onLayout={measureKav} keyboardVerticalOffset={kavOffset} behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardAvoidingView ref={kavRef} onLayout={measureKav} keyboardVerticalOffset={kavOffset} behavior="padding" style={{ flex: 1 }}>
         <View style={[st.header, { paddingTop: insets.top + space.sm }]}>
           <IconButton icon={ArrowLeft} label="Go back" onPress={() => navigate(-1)} />
           <View>

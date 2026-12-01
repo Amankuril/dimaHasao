@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { IndianRupee, X } from 'lucide-react-native';
 import { Dialog } from '../../../components/kit';
 import { Press } from '../../../components/ui';
@@ -113,7 +113,7 @@ export default function AddMoneyModal({ open, onOpenChange, onSuccess }) {
 
   return (
     <Dialog visible={open} onClose={handleClose} backdrop={color.overlay} panelStyle={styles.panel}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView behavior="padding">
         <View style={styles.body}>
           <View style={styles.head}>
             <View style={{ flex: 1, minWidth: 0 }}>

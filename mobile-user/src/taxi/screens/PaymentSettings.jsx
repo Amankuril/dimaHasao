@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Banknote, Check, CreditCard, Plus, Smartphone, X } from 'lucide-react-native';
 import { BottomSheet } from '../../components/kit';
@@ -92,7 +92,7 @@ export default function PaymentSettings() {
       </ScrollView>
 
       <BottomSheet visible={showModal} onClose={reset} backdrop={color.overlay}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView behavior="padding">
           <ScrollView keyboardShouldPersistTaps="handled" style={[styles.sheet, { maxHeight: winH * 0.9 }]} contentContainerStyle={[styles.sheetBody, { paddingBottom: space.xxl + insets.bottom }]}>
             <View style={styles.sheetHead}>
               <View style={styles.grow}>

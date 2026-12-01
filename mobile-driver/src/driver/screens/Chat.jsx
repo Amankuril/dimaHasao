@@ -193,7 +193,7 @@ export default function Chat() {
 
   return (
     <View style={{ flex: 1, overflow: 'hidden', backgroundColor: DT.bg }}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, paddingBottom: androidKeyboard }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, paddingBottom: androidKeyboard }}>
         <ScreenHeader
           title={otherName}
           subtitle={resolvedPeer.subtitle}

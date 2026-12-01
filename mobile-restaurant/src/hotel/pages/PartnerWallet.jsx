@@ -346,7 +346,7 @@ const PartnerWallet = () => {
 
       {/* Modal for Withdraw / Add Money */}
       <BottomSheet visible={Boolean(activeModal)} onClose={closeModal} backdrop={color.overlay} panelStyle={styles.sheetPanel}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView behavior="padding" style={{ flexShrink: 1 }}>
           <ScrollView keyboardShouldPersistTaps="handled" bounces={false} style={styles.modal} contentContainerStyle={{ padding: space.xl, paddingBottom: space.xl + insets.bottom }}>
             <View style={styles.modalHead}>
               <Text style={styles.modalTitle}>{showBankForm ? 'Add bank details' : activeModal === 'withdraw' ? 'Withdraw funds' : 'Add money'}</Text>

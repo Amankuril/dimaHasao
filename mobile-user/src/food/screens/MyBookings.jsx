@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, AppState, FlatList, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, AppState, FlatList, KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ArrowLeft, Calendar, Clock, MapPin, Star, Users, Utensils, X } from 'lucide-react-native';
 import { diningAPI } from '../../api/food';
 import Image from '../../components/Img';
@@ -51,7 +51,7 @@ function ReviewModal({ booking, onClose, onSubmit }) {
 
   return (
     <Dialog visible onClose={onClose} backdrop={color.overlay} blur={8} panelStyle={styles.modal}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView behavior="padding">
         <View style={styles.modalHead}>
           <Text style={styles.modalTitle}>Review your experience</Text>
           <IconButton icon={X} label="Close" onPress={onClose} />

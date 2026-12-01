@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Edit2, Save } from 'lucide-react-native';
 import { clearMeCache, deliveryApi as deliveryAPI } from '../../../../../api/delivery';
@@ -119,7 +119,7 @@ export default function ProfileBankV2() {
         right={!isEditing ? <IconButton icon={Edit2} label="Edit bank details" variant="primary" iconSize={18} onPress={() => setIsEditing(true)} /> : null}
       />
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[styles.body, { paddingBottom: (isEditing ? space.xxl : space.xxxl + insets.bottom) }]}

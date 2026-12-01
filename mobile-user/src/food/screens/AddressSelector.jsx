@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Image as RNImage, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image as RNImage, KeyboardAvoidingView, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MapView, { PROVIDER_GOOGLE } from 'react-native-maps';
 import { ArrowLeft, Briefcase, Building2, ChevronRight, Crosshair, Home, MapPin, Navigation, Pencil, Plus, Search, Trash2, X } from 'lucide-react-native';
@@ -525,7 +525,7 @@ export default function AddressSelector() {
     const labels = ['Home', 'Work', 'Other'];
     const setForm = (key) => (v) => setAddressFormData({ ...addressFormData, [key]: v });
     return (
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.screen}>
+      <KeyboardAvoidingView behavior="padding" style={styles.screen}>
         {renderHeader(handleCancelAddressForm, editingAddressId ? 'Edit Address' : 'Add Address', theme.listEyebrow)}
         <ScrollView keyboardShouldPersistTaps="handled" scrollEventThrottle={16} onScroll={(e) => setFormScrollTop(e.nativeEvent.contentOffset.y)} contentContainerStyle={{ paddingBottom: space.xxl }}>
           <View style={{ height: mapHeight, zIndex: 0, opacity: Math.min(1, Math.max(0.4, 1 - formScrollTop / 500)), transform: [{ translateY: formScrollTop * 0.4 }] }}>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Landmark, QrCode, Save, Upload } from 'lucide-react-native';
 import Img from '../../components/Img';
@@ -174,7 +174,7 @@ export default function DriverBankDetails() {
   };
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={st.root}>
+    <KeyboardAvoidingView behavior="padding" style={st.root}>
       <ScreenHeader title="Bank details" subtitle="Driver profile" onBack={() => navigate(`${routePrefix}/profile`)} />
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 40 + insets.bottom, gap: 20 }}

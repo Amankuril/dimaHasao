@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ArrowLeft, Calendar, ChevronRight, Clock, Edit2, MapPin, MessageSquarePlus, Users, X } from 'lucide-react-native';
 import { authAPI, diningAPI } from '../../api/food';
 import Loader from '../../components/Loader';
@@ -241,7 +241,7 @@ export default function TableBookingConfirmation() {
       </View>
 
       <Dialog visible={showRequestModal} onClose={() => setShowRequestModal(false)} backdrop={color.overlay} blur={8} panelStyle={styles.modalPanel}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView behavior="padding">
           <View style={styles.modalHead}>
             <Text style={styles.modalTitle}>Special request</Text>
             <IconButton icon={X} label="Close" variant="soft" size={40} iconSize={18} onPress={() => setShowRequestModal(false)} />

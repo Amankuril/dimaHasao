@@ -754,7 +754,7 @@ export default function DriverWallet() {
       </ScrollView>
 
       <Modal visible={showTopUp} transparent animationType="slide" onRequestClose={() => setShowTopUp(false)} statusBarTranslucent>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={st.modalWrap}>
+        <KeyboardAvoidingView behavior="padding" style={st.modalWrap}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowTopUp(false)} accessibilityLabel="Close top-up" />
           <View style={[st.sheet, { paddingBottom: 32 + insets.bottom }]}>
             <View style={st.grab} />
@@ -805,7 +805,7 @@ export default function DriverWallet() {
       </Modal>
 
       <Modal visible={showWithdraw} transparent animationType="slide" onRequestClose={() => setShowWithdraw(false)} statusBarTranslucent>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={st.modalWrap}>
+        <KeyboardAvoidingView behavior="padding" style={st.modalWrap}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowWithdraw(false)} accessibilityLabel="Close withdrawal" />
           <View style={[st.sheet, { paddingBottom: 32 + insets.bottom }]}>
             <View style={st.grab} />
