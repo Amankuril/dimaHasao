@@ -117,6 +117,7 @@ const placesAndNames = (locations, names, kind) => {
 export const buildPackageDocument = (payload = {}) => ({
   title: String(payload.title).trim(),
   subtitle: String(payload.subtitle || '').trim(),
+  contactPhone: String(payload.contactPhone || '').replace(/[^\d+ ]/g, '').trim().slice(0, 16),
   description: String(payload.description || '').trim(),
 
   durationDays: Number(payload.durationDays),

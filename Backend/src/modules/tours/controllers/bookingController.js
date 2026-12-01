@@ -360,7 +360,7 @@ export const getMyBookings = async (req, res) => {
   try {
     const bookings = await TourBooking.find({ userId: req.user._id })
       .sort({ createdAt: -1 })
-      .populate('packageId', 'title heroImage durationDays durationNights slug')
+      .populate('packageId', 'title heroImage durationDays durationNights slug contactPhone')
       .lean();
     res.json({ success: true, bookings });
   } catch (error) {

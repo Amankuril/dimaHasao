@@ -137,13 +137,15 @@ export const adaptPackage = (pkg = {}) => {
     pickupPoints: asArray(pkg.pickupPoints),
     cancellationPolicy: pkg.cancellationPolicy || '',
 
+    // Tours are run by the district: no operator account, so the number is the
+    // package's own contact phone (admin → package form).
     operator: pkg.operatorId && typeof pkg.operatorId === 'object'
       ? {
         id: String(pkg.operatorId._id || ''),
         name: pkg.operatorId.agencyName || pkg.operatorId.name || '',
-        phone: pkg.operatorId.phone || '',
+        phone: pkg.operatorId.phone || pkg.contactPhone || '',
       }
-      : null,
+      : { id: '', name: 'Dima Hasao Tourism', phone: pkg.contactPhone || '' },
 
     reviews: asArray(pkg.reviews).map(adaptReview),
   };
@@ -266,8 +268,8 @@ export const adaptBooking = (booking = {}) => {
     travelers: `${adults} Adult${adults === 1 ? '' : 's'}${children > 0 ? `, ${children} Child${children === 1 ? '' : 'ren'}` : ''}`,
     pickupPoint: booking.pickupPoint || '',
 
-    operatorName: operator.agencyName || operator.name || 'Your operator',
-    operatorPhone: operator.phone || '',
+    operatorName: operator.agencyName || operator.name || 'Dima Hasao Tourism',
+    operatorPhone: operator.phone || pkg.contactPhone || '',
 
     totalAmount: Number(booking.totalAmount) || 0,
     balanceDue: Number(booking.balanceDue) || 0,

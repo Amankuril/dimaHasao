@@ -51,6 +51,9 @@ const tourPackageSchema = new mongoose.Schema({
   title: { type: String, required: true, trim: true },
   slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
   subtitle: { type: String, trim: true },
+  // Who travellers call about this tour (the app's "Call operator"). Tours are run by the
+  // district, so there is no operator account to read a phone from.
+  contactPhone: { type: String, trim: true, default: '' },
   description: { type: String, trim: true },
 
   durationDays: { type: Number, required: true, min: 1 },

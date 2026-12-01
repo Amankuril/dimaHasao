@@ -18,11 +18,16 @@ import { color, elevation, radii, space, type } from '../../../theme';
 // Web: DimaHasao/pages/TourPackageListScreen.jsx (/app/packages) + components/tour/PackageCard.jsx
 
 const TYPES = ['All', ...PACKAGE_TYPES];
-const QUICK = [
-  ['fa-solid fa-car', 'Private Cab'],
-  ['fa-solid fa-hotel', 'Stay Included'],
-  ['fa-solid fa-utensils', 'Meals'],
+// What the admin listed as included (the card showed a fixed "Private Cab / Stay
+// Included / Meals" on every package). Icon picked from the wording.
+const INCLUDE_ICONS = [
+  [/cab|car|taxi|transfer|transport|pick|drop|vehicle/i, 'fa-solid fa-car'],
+  [/stay|hotel|room|homestay|lodge|accommodation|camp/i, 'fa-solid fa-hotel'],
+  [/meal|food|breakfast|lunch|dinner/i, 'fa-solid fa-utensils'],
+  [/guide/i, 'fa-solid fa-person-hiking'],
+  [/ticket|entry|permit|pass/i, 'fa-solid fa-ticket'],
 ];
+const includeIcon = (label) => (INCLUDE_ICONS.find(([re]) => re.test(label)) || [null, 'fa-solid fa-check'])[1];
 
 function PackageCard({ pkg }) {
   return (
@@ -62,14 +67,19 @@ function PackageCard({ pkg }) {
               {pkg.highlights[0]}
             </Text>
           ) : null}
-          <View style={styles.quick}>
-            {QUICK.map(([icon, label]) => (
-              <View key={label} style={styles.quickItem}>
-                <Fa name={icon} size={12} color={color.primary} />
-                <Text style={styles.quickText}>{label}</Text>
-              </View>
-            ))}
-          </View>
+          {pkg.includes.some((inc) => inc.included && inc.label) ? (
+            <View style={styles.quick}>
+              {pkg.includes
+                .filter((inc) => inc.included && inc.label)
+                .slice(0, 3)
+                .map((inc) => (
+                  <View key={inc.id} style={styles.quickItem}>
+                    <Fa name={includeIcon(inc.label)} size={12} color={color.primary} />
+                    <Text style={styles.quickText} numberOfLines={1}>{inc.label}</Text>
+                  </View>
+                ))}
+            </View>
+          ) : null}
         </View>
 
         <View style={styles.foot}>

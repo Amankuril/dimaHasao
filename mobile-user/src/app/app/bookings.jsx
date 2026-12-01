@@ -16,6 +16,7 @@ import { cancelHotelBooking } from '../../api/dh/hotelApi';
 import { cancelTourBooking } from '../../api/dh/toursApi';
 import { confirm } from '../../lib/notify';
 import { openExternal } from '../../lib/links';
+import { telHref, useContactSettings } from '../../lib/contacts';
 import { shareHotelInvoice } from '../../lib/hotelInvoice';
 import { color, elevation, radii, space, type } from '../../theme';
 
@@ -74,6 +75,7 @@ function Thumb({ uri }) {
 }
 
 export default function MyBookingsScreen() {
+  const { tourismDeskPhone } = useContactSettings();
   const params = useLocalSearchParams();
   const insets = useSafeAreaInsets();
   const { bookings, hotelBookings, foodOrders, tourBookings, festivalBookings, showToast, refreshAllBookings, bookingsLoading } = useBooking();
@@ -373,7 +375,11 @@ export default function MyBookingsScreen() {
         <SmallButton
           icon="fa-solid fa-phone"
           title="Call operator"
-          onPress={() => (tb.operatorPhone ? openExternal(`tel:${tb.operatorPhone}`) : showToast('No contact number on file for this operator'))}
+          onPress={() => {
+            // The package's contact phone, else the district tourism desk.
+            const phone = tb.operatorPhone || tourismDeskPhone;
+            return phone ? openExternal(telHref(phone)) : showToast('No contact number on file for this tour');
+          }}
         />
       </View>
     </Panel>

@@ -55,6 +55,7 @@ export const toLines = (value) =>
 const BLANK = {
   title: '',
   subtitle: '',
+  contactPhone: '',
   description: '',
   category: 'sightseeing',
   difficulty: 'Easy',
@@ -172,6 +173,7 @@ const PackageForm = ({ initial, onSubmit, saving = false, submitLabel = 'Save pa
     onSubmit({
       title: String(form.title).trim(),
       subtitle: String(form.subtitle).trim(),
+      contactPhone: String(form.contactPhone || '').trim(),
       description: String(form.description).trim(),
       category: form.category,
       difficulty: form.difficulty,
@@ -226,6 +228,11 @@ const PackageForm = ({ initial, onSubmit, saving = false, submitLabel = 'Save pa
           <Div>
             <Label className={label}>Subtitle</Label>
             <Input value={form.subtitle} onChange={set('subtitle')} placeholder="Misty hilltops, sunset viewpoints & sacred temples" className={field} />
+          </Div>
+
+          <Div>
+            <Label className={label}>Contact phone</Label>
+            <Input type="tel" value={form.contactPhone} onChange={set('contactPhone')} placeholder="Number travellers call about this tour" className={field} />
           </Div>
 
           <Div>

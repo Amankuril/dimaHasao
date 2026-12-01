@@ -76,7 +76,10 @@ function InclusionsGrid({ includes = [], exclusions = [] }) {
           <Text style={dhs.h3}>What&apos;s included in the package</Text>
         </View>
         <View style={{ gap: space.sm }}>
-          {includes.map((inc) => (
+          {includes.filter((inc) => inc.included !== false && inc.label).length === 0 ? (
+            <Text style={styles.includeText}>The organisers have not listed inclusions for this package yet.</Text>
+          ) : null}
+          {includes.filter((inc) => inc.included !== false && inc.label).map((inc) => (
             <View key={inc.id} style={styles.include}>
               <Fa name="fa-solid fa-check" size={14} color={color.success} style={{ marginTop: 3 }} />
               <Text style={styles.includeText}>{inc.label}</Text>
@@ -168,7 +171,7 @@ export default function TourPackageDetailScreen() {
 
   return (
     <View style={dhs.page}>
-      <Header title={pkg.title} subtitle={`${pkg.duration} • ${pkg.type}`} showBack rightAction="none" />
+      <Header title={pkg.title} subtitle={pkg.subtitle || `${pkg.duration} • ${pkg.type}`} showBack rightAction="none" />
       <PatternDivider variant="green-gold" />
 
       <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: space.xxl }}>
@@ -184,6 +187,12 @@ export default function TourPackageDetailScreen() {
             <Text style={styles.heroTitle} accessibilityRole="header">
               {pkg.title}
             </Text>
+            {/* The admin's subtitle (it was entered but never shown). */}
+            {pkg.subtitle ? (
+              <Text style={styles.heroDest} numberOfLines={2}>
+                {pkg.subtitle}
+              </Text>
+            ) : null}
             <Text style={styles.heroDest} numberOfLines={2}>
               {pkg.destinations.join(' • ')}
             </Text>
