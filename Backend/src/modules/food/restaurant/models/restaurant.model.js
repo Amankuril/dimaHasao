@@ -233,7 +233,10 @@ const restaurantSchema = new mongoose.Schema(
     diningSettings: {
       isEnabled: { type: Boolean, default: false },
       maxGuests: { type: Number, default: 6 },
-      diningType: { type: [String], default: ["family-dining"] },
+      // No default: "family-dining" matched no dining category and showed up on every request.
+      diningType: { type: [String], default: [] },
+      // Facilities the restaurant switched on (keys from DINING_FACILITIES); shown on its dining page.
+      facilities: { type: [String], default: [] },
     },
     takeawaySettings: {
       isEnabled: { type: Boolean, default: false },

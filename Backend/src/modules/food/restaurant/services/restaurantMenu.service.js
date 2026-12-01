@@ -274,11 +274,18 @@ export async function getPublicApprovedRestaurantMenu(restaurantIdOrSlug) {
     if (!restaurant?._id) {
         return null;
     }
-    const foods = await FoodItem.find({ restaurantId: restaurant._id, approvalStatus: 'approved' })
+    const allFoods = await FoodItem.find({ restaurantId: restaurant._id, approvalStatus: 'approved' })
         .sort({ createdAt: -1 })
         .limit(2000)
         .select('-oldData -newData')
         .lean();
+    // Items in a category the admin has not approved stay off the customer
+    // menu; the restaurant can already see and fill that category.
+    const categoryIds = [...new Set(allFoods.map((f) => f?.categoryId).filter((id) => id && mongoose.Types.ObjectId.isValid(String(id))).map(String))];
+    const hiddenCategoryIds = categoryIds.length
+        ? new Set((await FoodCategory.find({ _id: { $in: categoryIds }, approvalStatus: { $in: ['pending', 'rejected'] } }).select('_id').lean()).map((c) => String(c._id)))
+        : new Set();
+    const foods = hiddenCategoryIds.size ? allFoods.filter((f) => !hiddenCategoryIds.has(String(f?.categoryId || ''))) : allFoods;
     // Public / customer menu includes admin markup in selling price.
     return buildMenuFromFoods(foods, { applyAdminPricing: true });
 }

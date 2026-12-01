@@ -103,7 +103,8 @@ const getRestaurantContext = async (restaurantId) => {
 
 const getAccessibleCategoryFilter = (context) => ({
     $or: [
-        { restaurantId: context.restaurantId, $or: APPROVED_CATEGORY_FILTER },
+        // Own categories count while pending too (see the status check in resolveCategoryForRestaurant).
+        { restaurantId: context.restaurantId, $or: [...APPROVED_CATEGORY_FILTER, { approvalStatus: 'pending' }] },
         {
             $and: [
                 { $or: GLOBAL_CATEGORY_FILTER },
@@ -161,8 +162,14 @@ const resolveCategoryForRestaurant = async (context, body = {}) => {
 
     await backfillLegacyCategoryWorkflow([category]);
 
-    if (String(category.approvalStatus || '') !== 'approved') {
-        throw new ValidationError('This category is awaiting admin approval');
+    const categoryStatus = String(category.approvalStatus || '');
+    const isOwnCategory = [category.restaurantId, category.createdByRestaurantId]
+        .some((id) => id && String(id) === String(context.restaurantId));
+    // A restaurant may fill its own category while the admin reviews it.
+    if (categoryStatus !== 'approved' && !(categoryStatus === 'pending' && isOwnCategory)) {
+        throw new ValidationError(
+            categoryStatus === 'rejected' ? 'This category was rejected by admin' : 'This category is awaiting admin approval'
+        );
     }
     if (context.pureVegRestaurant && String(category.foodTypeScope || '') !== 'Veg') {
         throw new ValidationError('Pure veg restaurants can only use veg categories');

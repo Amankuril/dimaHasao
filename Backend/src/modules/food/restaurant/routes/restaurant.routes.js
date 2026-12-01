@@ -276,8 +276,27 @@ router.post('/orders/:orderId/complete-takeaway', authMiddleware, requireApprove
 
 // Complaints (restaurant dashboard)
 router.get('/complaints', authMiddleware, requireApprovedRestaurant, getRestaurantComplaintsController);
-router.post('/support/tickets', authMiddleware, requireApprovedRestaurant, createRestaurantSupportTicketController);
-router.get('/support/tickets', authMiddleware, requireApprovedRestaurant, listRestaurantSupportTicketsController);
+// Support stays open to a restaurant under review or re-review: that is when it most needs to reach the team.
+const requireRestaurantRole = (req, res, next) =>
+    req.user?.role === 'RESTAURANT' ? next() : sendError(res, 403, 'Restaurant access required');
+router.post('/support/tickets', authMiddleware, requireRestaurantRole, createRestaurantSupportTicketController);
+// Dining facilities (parking, Wi-Fi, …): the restaurant switches them on itself.
+router.get('/dining/facilities', async (req, res) => {
+    const { DINING_FACILITIES } = await import('../../shared/diningFacilities.js');
+    res.json({ success: true, data: { facilities: DINING_FACILITIES } });
+});
+router.patch('/dining/facilities', authMiddleware, requireApprovedRestaurant, async (req, res, next) => {
+    try {
+        const { updateRestaurantDiningFacilities } = await import('../services/restaurant.service.js');
+        const data = await updateRestaurantDiningFacilities(req.user.userId, req.body?.facilities);
+        // The customer's restaurant page is cached for 10 minutes.
+        await invalidateCache('restaurant_detail:*');
+        res.json({ success: true, message: 'Facilities saved', data });
+    } catch (error) {
+        next(error);
+    }
+});
+router.get('/support/tickets', authMiddleware, requireRestaurantRole, listRestaurantSupportTicketsController);
 
 
 

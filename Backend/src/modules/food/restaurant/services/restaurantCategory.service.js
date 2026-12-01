@@ -78,9 +78,12 @@ export async function listRestaurantCategories(restaurantId, query = {}) {
                         { $or: APPROVED_CATEGORY_FILTER }
                     ]
                 },
+                // The restaurant's own categories show while still awaiting
+                // approval, so items can be added to them straight away.
+                // Customers do not see them until approved (restaurantMenu).
                 {
                     restaurantId: context.restaurantId,
-                    $or: APPROVED_CATEGORY_FILTER
+                    $or: [...APPROVED_CATEGORY_FILTER, { approvalStatus: 'pending' }]
                 }
             ]
         }

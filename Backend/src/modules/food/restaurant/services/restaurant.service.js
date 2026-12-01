@@ -239,7 +239,8 @@ const toRestaurantProfile = (doc) => {
         diningSettings: {
             isEnabled: doc.diningSettings?.isEnabled !== false,
             maxGuests: Math.max(1, parseInt(doc.diningSettings?.maxGuests, 10) || 6),
-            diningType: String(doc.diningSettings?.diningType || 'family-dining').trim() || 'family-dining'
+            diningType: String(doc.diningSettings?.diningType || '').trim(),
+            facilities: Array.isArray(doc.diningSettings?.facilities) ? doc.diningSettings.facilities : []
         },
         takeawaySettings: {
             isEnabled: doc.takeawaySettings?.isEnabled === true
@@ -737,8 +738,7 @@ export const updateCurrentRestaurantDiningSettings = async (restaurantId, body =
         parseInt(body.maxGuests ?? currentDiningSettings.maxGuests ?? 6, 10) || 6
     );
     const diningType =
-        String(body.diningType ?? currentDiningSettings.diningType ?? 'family-dining').trim() ||
-        'family-dining';
+        String(body.diningType ?? currentDiningSettings.diningType ?? '').trim();
 
     const isEnabled = parseBoolean(body.isEnabled, currentDiningSettings.isEnabled);
     
@@ -757,12 +757,11 @@ export const updateCurrentRestaurantDiningSettings = async (restaurantId, body =
     const doc = await FoodRestaurant.findByIdAndUpdate(
         restaurantId,
         {
+            // Field by field, so diningSettings.facilities survives this write.
             $set: {
-                diningSettings: {
-                    isEnabled,
-                    maxGuests,
-                    diningType
-                }
+                'diningSettings.isEnabled': isEnabled,
+                'diningSettings.maxGuests': maxGuests,
+                'diningSettings.diningType': diningType
             }
         },
         {
@@ -1204,9 +1203,16 @@ export const updateRestaurantProfile = async (restaurantId, body = {}) => {
         return getCurrentRestaurantProfile(restaurantId);
     }
 
-    update.status = 'pending';
-    if (currentRestaurant.status !== 'pending') {
-        update.pendingApprovalType = 'changes';
+    // Only legal, tax and payout details go back to the admin. Every save used
+    // to flip the restaurant to "pending" — changing a photo, the timings or
+    // the address took it offline and locked the panel (and support) until
+    // the admin approved it again.
+    const needsReview = Object.keys(update).some((key) => RESTAURANT_REVIEW_FIELDS.has(key));
+    if (needsReview) {
+        update.status = 'pending';
+        if (currentRestaurant.status !== 'pending') {
+            update.pendingApprovalType = 'changes';
+        }
     }
 
     try {
@@ -1214,11 +1220,7 @@ export const updateRestaurantProfile = async (restaurantId, body = {}) => {
             restaurantId,
             {
                 $set: update,
-                $unset: {
-                    approvedAt: 1,
-                    rejectedAt: 1,
-                    rejectionReason: 1
-                }
+                ...(needsReview ? { $unset: { approvedAt: 1, rejectedAt: 1, rejectionReason: 1 } } : {})
             },
             {
                 new: true,
@@ -1284,7 +1286,7 @@ export const updateRestaurantProfile = async (restaurantId, body = {}) => {
             update.upiQrImage !== undefined ? deleteReplacedAssets(currentRestaurant.upiQrImage, update.upiQrImage) : null
         ]);
 
-        if (currentRestaurant.status !== 'pending') {
+        if (needsReview && currentRestaurant.status !== 'pending') {
             const restaurantNameForNotification =
                 update.restaurantName || currentRestaurant.restaurantName || doc?.restaurantName;
             void notifyAdminsAboutRestaurantProfileReview(restaurantId, restaurantNameForNotification);
@@ -1299,6 +1301,15 @@ export const updateRestaurantProfile = async (restaurantId, body = {}) => {
     }
 };
 
+/** Profile fields whose change needs the admin's approval again (legal name, FSSAI, PAN/GST, bank/UPI). */
+const RESTAURANT_REVIEW_FIELDS = new Set([
+    'restaurantName',
+    'fssaiNumber', 'fssaiExpiry', 'fssaiImage',
+    'panNumber', 'nameOnPan', 'panImage',
+    'gstRegistered', 'gstNumber', 'gstLegalName', 'gstAddress', 'gstImage',
+    'accountHolderName', 'accountNumber', 'ifscCode', 'accountType', 'upiId', 'upiQrImage',
+]);
+
 export const uploadRestaurantProfileImage = async (restaurantId, file) => {
     if (!restaurantId) throw new ValidationError('Invalid restaurant id');
     if (!file?.buffer) throw new ValidationError('Image file is required');
@@ -1312,30 +1323,18 @@ export const uploadRestaurantProfileImage = async (restaurantId, file) => {
         replaceUrl: currentRestaurant.profileImage
     });
     const profileUpdate = {
-        profileImage: url,
-        status: 'pending'
+        profileImage: url
     };
-    if (currentRestaurant.status !== 'pending') {
-        profileUpdate.pendingApprovalType = 'changes';
-    }
     const doc = await FoodRestaurant.findByIdAndUpdate(
         restaurantId,
         {
-            $set: profileUpdate,
-            $unset: {
-                approvedAt: 1,
-                rejectedAt: 1,
-                rejectionReason: 1
-            }
+            $set: profileUpdate
         },
         { new: true, projection: 'profileImage coverImages restaurantName cuisines location menuImages addressLine1 addressLine2 area city state pincode landmark ownerName ownerEmail ownerPhone primaryContactNumber pureVegRestaurant openingTime closingTime openDays status createdAt updatedAt' }
     ).lean();
 
     if (!doc) throw new ValidationError('Restaurant not found');
 
-    if (currentRestaurant.status !== 'pending') {
-        void notifyAdminsAboutRestaurantProfileReview(restaurantId, currentRestaurant.restaurantName || doc.restaurantName);
-    }
 
     return { profileImage: { url } };
 };
@@ -1375,12 +1374,8 @@ export const uploadRestaurantCoverImages = async (restaurantId, files = []) => {
     });
 
     const update = {
-        coverImages: nextCoverImages.slice(0, 20),
-        status: 'pending'
+        coverImages: nextCoverImages.slice(0, 20)
     };
-    if (currentRestaurant.status !== 'pending') {
-        update.pendingApprovalType = 'changes';
-    }
 
     if (!toUrl(currentRestaurant.profileImage) && uploadedUrls[0]) {
         update.profileImage = uploadedUrls[0];
@@ -1389,19 +1384,11 @@ export const uploadRestaurantCoverImages = async (restaurantId, files = []) => {
     await FoodRestaurant.findByIdAndUpdate(
         restaurantId,
         {
-            $set: update,
-            $unset: {
-                approvedAt: 1,
-                rejectedAt: 1,
-                rejectionReason: 1
-            }
+            $set: update
         },
         { new: true }
     ).lean();
 
-    if (currentRestaurant.status !== 'pending') {
-        void notifyAdminsAboutRestaurantProfileReview(restaurantId, currentRestaurant.restaurantName || '');
-    }
 
     return {
         coverImages: uploadedUrls.map((url) => ({ url, publicId: null })),
@@ -1438,29 +1425,17 @@ export const uploadRestaurantMenuImages = async (restaurantId, files = []) => {
     });
 
     const menuUpdate = {
-        menuImages: nextMenuImages.slice(0, 20),
-        status: 'pending'
+        menuImages: nextMenuImages.slice(0, 20)
     };
-    if (currentRestaurant.status !== 'pending') {
-        menuUpdate.pendingApprovalType = 'changes';
-    }
 
     await FoodRestaurant.findByIdAndUpdate(
         restaurantId,
         {
-            $set: menuUpdate,
-            $unset: {
-                approvedAt: 1,
-                rejectedAt: 1,
-                rejectionReason: 1
-            }
+            $set: menuUpdate
         },
         { new: true }
     ).lean();
 
-    if (currentRestaurant.status !== 'pending') {
-        void notifyAdminsAboutRestaurantProfileReview(restaurantId, currentRestaurant.restaurantName || '');
-    }
 
     return {
         menuImages: uploadedUrls.map((url) => ({ url, publicId: null }))
@@ -2137,3 +2112,17 @@ export const listRestaurantsUnderPriceLimit = async (query = {}, priceLimit = 25
     };
 };
 
+
+/** Dining facilities the restaurant offers. Saved directly: no admin review for this. */
+export const updateRestaurantDiningFacilities = async (restaurantId, facilities) => {
+    if (!restaurantId) throw new ValidationError('Invalid restaurant id');
+    const { sanitizeFacilities } = await import('../../shared/diningFacilities.js');
+    const clean = sanitizeFacilities(facilities);
+    const doc = await FoodRestaurant.findByIdAndUpdate(
+        restaurantId,
+        { $set: { 'diningSettings.facilities': clean } },
+        { new: true, projection: 'diningSettings' }
+    ).lean();
+    if (!doc) throw new ValidationError('Restaurant not found');
+    return { facilities: doc.diningSettings?.facilities || [] };
+};
