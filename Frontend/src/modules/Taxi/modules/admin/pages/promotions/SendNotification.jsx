@@ -17,8 +17,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { adminService } from '../../services/adminService';
 
 const Motion = motion;
-const LIST_PATH = '/admin/promotions/send-notification';
-const CREATE_PATH = '/admin/promotions/send-notification/create';
+const LIST_PATH = '/taxi/admin/promotions/send-notification';
+const CREATE_PATH = '/taxi/admin/promotions/send-notification/create';
 const inputClass =
   'w-full border border-neutral-200 rounded-lg px-4 py-2.5 text-sm text-neutral-800 bg-white focus:border-[#0a4d2b] focus:ring-1 focus:ring-[#0a4d2b]/30 outline-none transition-colors disabled:bg-neutral-50 disabled:text-neutral-500 disabled:cursor-not-allowed';
 const labelClass = 'block text-xs text-neutral-500 mb-1.5';

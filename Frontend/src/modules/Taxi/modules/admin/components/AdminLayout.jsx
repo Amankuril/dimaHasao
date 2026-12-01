@@ -13,6 +13,7 @@ import { socketService } from '../../../shared/api/socket';
 import { useSettings } from '../../../shared/context/SettingsContext';
 import { getSupportConversations, markSupportMessagesRead } from '../../shared/chat/chatApi';
 import { adminService } from '../services/adminService';
+import { adminSupportService } from '../../shared/services/supportTicketService';
 import { hasAdminPermission } from '../constants/adminAccess';
 import {
   clearUnifiedAdminSession,
@@ -162,7 +163,7 @@ const NOTIFICATION_PAGE_SIZE = 5;
 
 const readDismissedNotifications = () => {
   if (typeof window === 'undefined') {
-    return { ride_requests: [], bookings: [], chats: [] };
+    return { ride_requests: [], bookings: [], chats: [], joining: [], tickets: [] };
   }
 
   try {
@@ -173,9 +174,11 @@ const readDismissedNotifications = () => {
       ride_requests: Array.isArray(parsed?.ride_requests) ? parsed.ride_requests : [],
       bookings: Array.isArray(parsed?.bookings) ? parsed.bookings : [],
       chats: Array.isArray(parsed?.chats) ? parsed.chats : [],
+      joining: Array.isArray(parsed?.joining) ? parsed.joining : [],
+      tickets: Array.isArray(parsed?.tickets) ? parsed.tickets : [],
     };
   } catch {
-    return { ride_requests: [], bookings: [], chats: [] };
+    return { ride_requests: [], bookings: [], chats: [], joining: [], tickets: [] };
   }
 };
 
@@ -505,6 +508,10 @@ const AdminLayout = () => {
   const [bookingsFeed, setBookingsFeed] = useState([]);
   const [chatNotifications, setChatNotifications] = useState([]);
   const [chatUnreadCount, setChatUnreadCount] = useState(0);
+  // Drivers waiting for approval and open support tickets. Polled even while
+  // the bell is closed so the red dot appears on its own.
+  const [joiningFeed, setJoiningFeed] = useState([]);
+  const [ticketFeed, setTicketFeed] = useState([]);
   const [rideRequestPage, setRideRequestPage] = useState(1);
   const [bookingPage, setBookingPage] = useState(1);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
@@ -580,6 +587,16 @@ const AdminLayout = () => {
     [chatNotifications, dismissedChatSet],
   );
 
+  const visibleJoiningFeed = useMemo(() => {
+    const dismissed = new Set((dismissedNotifications.joining || []).map(String));
+    return joiningFeed.filter((item) => !dismissed.has(String(item.id)));
+  }, [dismissedNotifications, joiningFeed]);
+
+  const visibleTicketFeed = useMemo(() => {
+    const dismissed = new Set((dismissedNotifications.tickets || []).map(String));
+    return ticketFeed.filter((item) => !dismissed.has(String(item.id)));
+  }, [dismissedNotifications, ticketFeed]);
+
   const dismissNotification = (tab, item) => {
     const id = getNotificationEntryId(tab, item);
     if (!id) return;
@@ -605,6 +622,16 @@ const AdminLayout = () => {
 
     if (notificationTab === 'bookings') {
       visibleBookingsFeed.forEach((item) => dismissNotification('bookings', item));
+      return;
+    }
+
+    if (notificationTab === 'joining') {
+      visibleJoiningFeed.forEach((item) => dismissNotification('joining', item));
+      return;
+    }
+
+    if (notificationTab === 'tickets') {
+      visibleTicketFeed.forEach((item) => dismissNotification('tickets', item));
       return;
     }
 
@@ -878,14 +905,20 @@ const AdminLayout = () => {
   const totalNotificationItems =
     Math.max(0, Number(rideRequestFeed?.paginator?.total || 0) - dismissedRideRequestSet.size) +
     visibleBookingsFeed.length +
-    visibleChatNotifications.length;
+    visibleChatNotifications.length +
+    visibleJoiningFeed.length +
+    visibleTicketFeed.length;
 
   const currentNotificationCount =
     notificationTab === 'ride_requests'
       ? visibleRideRequestResults.length
       : notificationTab === 'bookings'
         ? pagedBookings.results.length
-        : visibleChatNotifications.length;
+        : notificationTab === 'joining'
+          ? visibleJoiningFeed.length
+          : notificationTab === 'tickets'
+            ? visibleTicketFeed.length
+            : visibleChatNotifications.length;
 
   useEffect(() => {
     const handleDocumentClick = (event) => {
@@ -1032,6 +1065,58 @@ const AdminLayout = () => {
       isMounted = false;
     };
   }, [bookingPage, isNotificationsOpen, notificationTab, rideRequestPage]);
+
+  useEffect(() => {
+    const canSeeDrivers = hasAdminPermission(adminProfile, 'drivers.view');
+    const canSeeSupport = hasAdminPermission(adminProfile, 'support.view');
+    let active = true;
+
+    const pollAdminFeeds = async () => {
+      if (!syncAdminSessionBridge().token) return;
+      const [driversRes, ticketsRes] = await Promise.all([
+        canSeeDrivers
+          ? adminService.getDrivers(1, 20, { approve: false }).catch(() => null)
+          : Promise.resolve(null),
+        canSeeSupport
+          ? adminSupportService.listTickets({ status: 'open', page: 1, limit: 20 }).catch(() => null)
+          : Promise.resolve(null),
+      ]);
+      if (!active) return;
+      if (driversRes) {
+        const drivers = driversRes?.data?.results || [];
+        setJoiningFeed(
+          drivers
+            .filter((d) => String(d?.onboarding_role || '').toLowerCase() !== 'owner')
+            .map((d) => ({
+              id: String(d._id || d.id || ''),
+              name: d.name || 'New driver',
+              phone: d.phone || d.mobile || '',
+              vehicle: d.vehicle_type_name || d.transport_type || d.register_for || '',
+              createdAt: d.createdAt || d.created_at,
+            }))
+            .filter((d) => d.id),
+        );
+      }
+      if (ticketsRes) {
+        setTicketFeed((ticketsRes?.data?.results || []).map((t) => ({
+          id: t.id,
+          ticketCode: t.ticketCode,
+          title: t.title,
+          requesterName: t.requesterName,
+          userType: t.userType,
+          message: t.messages?.[t.messages.length - 1]?.message || '',
+          createdAt: t.lastMessageAt || t.createdAt,
+        })));
+      }
+    };
+
+    pollAdminFeeds();
+    const timer = window.setInterval(pollAdminFeeds, 30000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [adminProfile]);
 
   useEffect(() => {
     if (!isSearchOpen) return undefined;
@@ -1253,7 +1338,7 @@ const AdminLayout = () => {
                       <div>
                         <p className="text-sm font-extrabold text-slate-900">Notifications</p>
                         <p className="mt-1 text-xs font-medium text-slate-500">
-                          Latest bookings, ride requests, and support chats
+                          Ride requests, new drivers, support tickets and chats
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
@@ -1272,7 +1357,7 @@ const AdminLayout = () => {
                       </div>
                     </div>
 
-                    <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl bg-slate-50 p-1">
+                    <div className="mt-4 grid grid-cols-4 gap-1 rounded-2xl bg-slate-50 p-1">
                       <button
                         type="button"
                         onClick={() => {
@@ -1285,8 +1370,25 @@ const AdminLayout = () => {
                             : 'text-slate-500 hover:text-slate-900'
                         }`}
                       >
-                        Ride Requests
+                        Rides
                       </button>
+                      {[
+                        ['joining', 'Joining', visibleJoiningFeed.length],
+                        ['tickets', 'Tickets', visibleTicketFeed.length],
+                      ].map(([key, label, count]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => setNotificationTab(key)}
+                          className={`rounded-xl px-2 py-2 text-xs font-medium transition-colors ${
+                            notificationTab === key
+                              ? 'bg-white text-slate-900 shadow-sm'
+                              : 'text-slate-500 hover:text-slate-900'
+                          }`}
+                        >
+                          {label}{count > 0 ? ` (${count})` : ''}
+                        </button>
+                      ))}
                       <button
                         type="button"
                         onClick={() => {
@@ -1367,6 +1469,61 @@ const AdminLayout = () => {
                             </span>
                           </button>
                           ))}
+                        </div>
+                      )
+                    ) : notificationTab === 'joining' || notificationTab === 'tickets' ? (
+                      (notificationTab === 'joining' ? visibleJoiningFeed : visibleTicketFeed).length === 0 ? (
+                        <div className="rounded-2xl border border-slate-100 bg-slate-50 px-4 py-8 text-center">
+                          <p className="text-sm font-medium text-slate-900">
+                            {notificationTab === 'joining' ? 'No drivers waiting for approval' : 'No open support tickets'}
+                          </p>
+                          <p className="mt-1 text-xs font-medium text-slate-500">
+                            {notificationTab === 'joining'
+                              ? 'New driver registrations will show up here.'
+                              : 'Tickets raised by riders and drivers will show up here.'}
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          {(notificationTab === 'joining' ? visibleJoiningFeed : visibleTicketFeed).map((item) => {
+                            const isJoining = notificationTab === 'joining';
+                            return (
+                              <button
+                                key={item.id}
+                                type="button"
+                                onClick={() => {
+                                  navigate(isJoining ? `/taxi/admin/drivers/${item.id}` : '/taxi/admin/support/tickets');
+                                  setIsNotificationsOpen(false);
+                                }}
+                                className="relative w-full rounded-2xl border border-slate-100 bg-white px-4 py-3 pr-10 text-left transition-colors hover:border-indigo-200 hover:bg-indigo-50/40"
+                              >
+                                <p className="truncate text-sm font-medium text-slate-900">
+                                  {isJoining ? `${item.name} registered` : `${item.ticketCode} · ${item.title}`}
+                                </p>
+                                <p className="mt-1 truncate text-xs font-medium text-slate-500">
+                                  {isJoining
+                                    ? [item.phone, item.vehicle].filter(Boolean).join(' · ') || 'Waiting for approval'
+                                    : `${item.requesterName || 'Unknown'} (${item.userType}) · ${item.message}`}
+                                </p>
+                                <div className="mt-2 flex items-center justify-end text-xs font-medium text-slate-400">
+                                  <span>{formatRelativeAdminTime(item.createdAt)}</span>
+                                </div>
+                                <span
+                                  role="button"
+                                  tabIndex={0}
+                                  onClick={(event) => {
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    dismissNotification(notificationTab, item);
+                                  }}
+                                  className="absolute right-3 top-3 inline-flex rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
+                                  aria-label="Delete notification"
+                                >
+                                  <Trash2 size={14} />
+                                </span>
+                              </button>
+                            );
+                          })}
                         </div>
                       )
                     ) : notificationTab === 'bookings' ? pagedBookings.results.length === 0 ? (

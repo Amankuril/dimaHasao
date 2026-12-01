@@ -454,15 +454,6 @@ const DriverList = ({ mode = 'approved' }) => {
             <button
               onClick={() => {
                 closeMenu();
-                setPasswordModal({ isOpen: true, driverId: activeMenu, password: '', isSubmitting: false });
-              }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-neutral-50 text-neutral-700 rounded-lg transition-colors text-sm font-medium"
-            >
-              <Key size={15} className="text-[#0a4d2b]" /> Reset password
-            </button>
-            <button
-              onClick={() => {
-                closeMenu();
                 navigate(`/taxi/admin/drivers/${activeMenu}`);
               }}
               className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-neutral-50 text-neutral-700 rounded-lg transition-colors text-sm font-medium"

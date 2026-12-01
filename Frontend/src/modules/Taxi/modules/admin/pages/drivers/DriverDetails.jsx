@@ -530,7 +530,7 @@ const DriverDetails = () => {
   const wallet = profile?.wallet || {};
   const requests = profile?.requests || [];
   const withdrawals = profile?.withdrawals || [];
-  const backRoute = location.state?.from || '/admin/drivers';
+  const backRoute = location.state?.from || '/taxi/admin/drivers';
   const onboardingVehicle = profile?.onboarding?.vehicle || {};
   const vehicleFieldSummary = useMemo(() => ([
     {

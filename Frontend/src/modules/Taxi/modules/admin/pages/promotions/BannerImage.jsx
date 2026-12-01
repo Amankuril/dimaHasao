@@ -15,8 +15,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { API_BASE_URL } from '../../../../shared/api/runtimeConfig';
 
 const Motion = motion;
-const LIST_PATH = '/admin/promotions/banner-image';
-const CREATE_PATH = '/admin/promotions/banner-image/create';
+const LIST_PATH = '/taxi/admin/promotions/banner-image';
+const CREATE_PATH = '/taxi/admin/promotions/banner-image/create';
 
 const createInitialFormData = () => ({
   image: null,
