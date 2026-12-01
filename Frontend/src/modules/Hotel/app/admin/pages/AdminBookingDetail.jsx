@@ -11,6 +11,79 @@ import BookingInvoice from '../../../components/invoice/BookingInvoice';
 import toast from 'react-hot-toast';
 import StatusDot from '../components/StatusDot';
 
+const inr = (n) => `₹${Math.round(Number(n) || 0).toLocaleString('en-IN')}`;
+
+const PAYMENT_STATUS = {
+    paid: { label: 'Paid', className: 'text-emerald-700' },
+    pending: { label: 'Not paid yet', className: 'text-amber-700' },
+    partial: { label: 'Partly paid', className: 'text-amber-700' },
+    failed: { label: 'Payment failed', className: 'text-red-700' },
+    refunded: { label: 'Refunded', className: 'text-neutral-700' },
+};
+
+const METHOD_LABEL = { pay_at_hotel: 'Pay at hotel', razorpay: 'Online (Razorpay)', online: 'Online', wallet: 'Wallet', upi: 'UPI' };
+
+/*
+ * The figures the booking stored at checkout, in the order the guest's bill
+ * was built: rooms + extra guests = gross; GST on gross; coupon off; total.
+ * Then how that splits: platform commission, hotel payout (the platform pays
+ * for coupons, so the payout is gross - commission).
+ * This used to print the total twice next to a fixed "Paid", "Included" and
+ * "Payment verified", whatever the booking's real state.
+ */
+const PaymentSummary = ({ booking }) => {
+    const rooms = Number(booking.rooms || booking.nightlyBreakdown?.[0]?.units || 1);
+    const nights = Number(booking.totalNights || 0);
+    const base = Number(booking.baseAmount ?? 0);
+    const extraAdult = Number(booking.extraAdultPrice || 0);
+    const extraChild = Number(booking.extraChildPrice || 0);
+    const taxes = Number(booking.taxes || 0);
+    const discount = Number(booking.discount || 0);
+    const total = Number(booking.totalAmount || 0);
+    const gross = base + extraAdult + extraChild;
+    const status = PAYMENT_STATUS[booking.paymentStatus] || { label: booking.paymentStatus || 'Unknown', className: 'text-neutral-700' };
+    const method = METHOD_LABEL[booking.paymentMethod] || booking.paymentMethod || '—';
+    const Row = ({ label, value, className = 'text-neutral-900', labelClass = 'text-neutral-500' }) => (
+        <div className="flex justify-between gap-3 text-xs font-medium">
+            <span className={labelClass}>{label}</span>
+            <span className={`${className} tabular-nums text-right`}>{value}</span>
+        </div>
+    );
+    return (
+        <div className="p-6 space-y-3">
+            <Row label={`Room charges (${rooms} ${rooms === 1 ? 'room' : 'rooms'} × ${nights} ${nights === 1 ? 'night' : 'nights'})`} value={inr(base)} />
+            {extraAdult > 0 && <Row label="Extra adults" value={inr(extraAdult)} />}
+            {extraChild > 0 && <Row label="Children" value={inr(extraChild)} />}
+            <Row label="Taxes (GST)" value={inr(taxes)} />
+            {discount > 0 && (
+                <Row label={`Coupon${booking.couponCode ? ` (${booking.couponCode})` : ''}`} value={`− ${inr(discount)}`} className="text-emerald-700" />
+            )}
+            <div className="pt-3 border-t border-neutral-100 flex justify-between items-center">
+                <span className="font-medium text-neutral-900 text-xs">Total charged to guest</span>
+                <span className="font-mono text-xl font-medium text-neutral-900 tabular-nums">{inr(total)}</span>
+            </div>
+            <div className="pt-3 border-t border-neutral-100 space-y-3">
+                <Row label="Payment method" value={method} />
+                <Row label="Payment status" value={status.label} className={status.className} />
+                {booking.paymentId && <Row label="Payment ID" value={<span className="font-mono">{booking.paymentId}</span>} />}
+            </div>
+            <div className="pt-3 border-t border-neutral-100 space-y-3">
+                <Row label="Room + guest charges (gross)" value={inr(gross)} />
+                <Row label="Platform commission" value={inr(booking.adminCommission)} />
+                {discount > 0 && <Row label="Coupon cost (borne by platform)" value={`− ${inr(discount)}`} />}
+                <Row label="Hotel payout" value={inr(booking.partnerPayout)} className="text-emerald-700" />
+            </div>
+            {booking.paymentStatus === 'paid' && (
+                <div className="pt-2">
+                    <span className="flex items-center justify-center w-full py-1.5 bg-green-50 text-green-700 text-xs font-medium rounded border border-green-100">
+                        <ShieldCheck size={12} className="mr-1" /> Payment verified
+                    </span>
+                </div>
+            )}
+        </div>
+    );
+};
+
 const AdminBookingDetail = () => {
     const { id } = useParams();
     const [booking, setBooking] = useState(null);
@@ -198,30 +271,7 @@ const AdminBookingDetail = () => {
                         <div className="bg-neutral-50 px-6 py-3 border-b border-neutral-200 text-neutral-500 text-xs flex items-center gap-2">
                             <CreditCard size={14} /> Payment summary
                         </div>
-                        <div className="p-6 space-y-3">
-                            <div className="flex justify-between text-xs font-medium">
-                                <span className="text-neutral-500">Total calculation</span>
-                                <span className="text-neutral-900">₹{booking.totalAmount?.toLocaleString()}</span>
-                            </div>
-
-                            <div className="flex justify-between text-xs font-medium">
-                                <span className="text-neutral-500">Taxes & fees</span>
-                                <span className="text-neutral-900">Included</span>
-                            </div>
-                            <div className="flex justify-between text-xs font-medium">
-                                <span className="text-emerald-600">Payment status</span>
-                                <span className="text-emerald-700">Paid</span>
-                            </div>
-                            <div className="pt-3 border-t border-neutral-100 flex justify-between items-center">
-                                <span className="font-medium text-neutral-900 text-xs">Total amount</span>
-                                <span className="font-mono text-xl font-medium text-neutral-900 tabular-nums">₹{booking.totalAmount?.toLocaleString('en-IN')}</span>
-                            </div>
-                            <div className="pt-2">
-                                <span className="flex items-center justify-center w-full py-1.5 bg-green-50 text-green-700 text-xs font-medium rounded border border-green-100">
-                                    <ShieldCheck size={12} className="mr-1" /> Payment verified
-                                </span>
-                            </div>
-                        </div>
+                        <PaymentSummary booking={booking} />
                     </div>
 
                     <div className="bg-neutral-50 p-4 rounded-xl border border-neutral-200">

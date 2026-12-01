@@ -1,4 +1,6 @@
+import mongoose from 'mongoose';
 import User from '../models/User.js';
+import { describeOtherPartnerBusiness } from '../../partner/services/partnerIdentity.js';
 import Partner from '../models/Partner.js';
 import InfoPage from '../models/InfoPage.js';
 import ContactMessage from '../models/ContactMessage.js';
@@ -16,19 +18,35 @@ import notificationService from '../services/notificationService.js';
 import Wallet from '../models/Wallet.js';
 import Transaction from '../models/Transaction.js';
 import { searchRegex } from '../../../utils/searchRegex.js';
+import { settleStay } from '../services/staySettlement.service.js';
+import { FoodNotification as InboxNotification } from '../../../core/notifications/models/notification.model.js';
 
 
 
 export const getDashboardStats = async (req, res) => {
   try {
-    const today = new Date();
-    const startOfThisMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-    const startOfLastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-    const endOfLastMonth = new Date(today.getFullYear(), today.getMonth(), 0);
+    /*
+     * Growth = this month so far vs the same stretch of last month, in India time.
+     *
+     * It compared a part month with all of last month (so on the 1st every
+     * figure "fell" ~97%), cut last month off at 00:00 of its last day
+     * (new Date(y, m, 0) is that midnight, so the whole day was dropped), used
+     * the server's UTC month, and called any growth from zero "+100%".
+     */
+    const IST_MS = 330 * 60 * 1000;
+    const now = new Date();
+    const ist = new Date(now.getTime() + IST_MS);
+    const startOfThisMonth = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), 1) - IST_MS);
+    const startOfLastMonth = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth() - 1, 1) - IST_MS);
+    const sameDayLastMonth = new Date(Math.min(
+      startOfLastMonth.getTime() + (now.getTime() - startOfThisMonth.getTime()),
+      startOfThisMonth.getTime(),
+    ));
+    const lastMonthSoFar = { $gte: startOfLastMonth, $lt: sameDayLastMonth };
 
-    // Helper for percentage change
+    // null (shown as nothing) when last month had none to compare with.
     const calculateGrowth = (current, previous) => {
-      if (previous === 0) return current > 0 ? 100 : 0;
+      if (!previous) return current ? null : 0;
       return ((current - previous) / previous) * 100;
     };
 
@@ -50,7 +68,17 @@ export const getDashboardStats = async (req, res) => {
     sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5);
     sixMonthsAgo.setDate(1);
 
-    const PAID_STAY = { bookingStatus: { $in: ['confirmed', 'checked_out', 'checked_in'] }, paymentStatus: 'paid' };
+    // Revenue: online bookings once paid, pay-at-hotel ones once the guest has
+    // arrived (they are rarely marked paid in the app, and were left out).
+    const PAID_STAY = {
+      bookingStatus: { $in: ['confirmed', 'checked_in', 'checked_out', 'completed'] },
+      $or: [
+        { paymentStatus: 'paid' },
+        { paymentMethod: 'pay_at_hotel', bookingStatus: { $in: ['checked_in', 'checked_out', 'completed'] } },
+      ],
+    };
+    // Unpaid online holds are not bookings.
+    const REAL_BOOKING = { bookingStatus: { $nin: ['awaiting_payment', 'payment_expired'] } };
     const revenueIn = (createdAt) => Booking.aggregate([
       { $match: createdAt ? { ...PAID_STAY, createdAt } : PAID_STAY },
       { $group: { _id: null, total: { $sum: '$totalAmount' } } },
@@ -78,29 +106,30 @@ export const getDashboardStats = async (req, res) => {
       Partner.countDocuments({}),
       Property.countDocuments({}),
       Property.countDocuments({ status: 'pending' }),
-      Booking.countDocuments({}),
+      Booking.countDocuments(REAL_BOOKING),
       revenueIn(null),
       User.countDocuments({ createdAt: { $gte: startOfThisMonth } }),
-      User.countDocuments({ createdAt: { $gte: startOfLastMonth, $lte: endOfLastMonth } }),
-      Booking.countDocuments({ createdAt: { $gte: startOfThisMonth } }),
-      Booking.countDocuments({ createdAt: { $gte: startOfLastMonth, $lte: endOfLastMonth } }),
+      User.countDocuments({ createdAt: lastMonthSoFar }),
+      Booking.countDocuments({ ...REAL_BOOKING, createdAt: { $gte: startOfThisMonth } }),
+      Booking.countDocuments({ ...REAL_BOOKING, createdAt: lastMonthSoFar }),
       revenueIn({ $gte: startOfThisMonth }),
-      revenueIn({ $gte: startOfLastMonth, $lte: endOfLastMonth }),
+      revenueIn(lastMonthSoFar),
       Booking.aggregate([
         { $match: { ...PAID_STAY, createdAt: { $gte: sixMonthsAgo } } },
         {
           $group: {
-            _id: { $dateToString: { format: '%Y-%m', date: '$createdAt' } },
+            _id: { $dateToString: { format: '%Y-%m', date: '$createdAt', timezone: 'Asia/Kolkata' } },
             amount: { $sum: '$totalAmount' },
           },
         },
         { $sort: { _id: 1 } },
       ]),
       Booking.aggregate([
+        { $match: REAL_BOOKING },
         { $group: { _id: '$bookingStatus', count: { $sum: 1 } } },
       ]),
       // Read-only and serialised straight to JSON, so no need for full documents.
-      Booking.find()
+      Booking.find(REAL_BOOKING)
         .populate('userId', 'name email')
         .populate('propertyId', 'propertyName address')
         .sort({ createdAt: -1 })
@@ -161,6 +190,12 @@ export const getDashboardStats = async (req, res) => {
   }
 };
 
+/** The admin screens read `isBlocked`; for a guest it is the inverse of the shared account's isActive. */
+const withBlockedFlag = (user) => {
+  const plain = typeof user?.toObject === 'function' ? user.toObject() : { ...user };
+  return { ...plain, isBlocked: plain.isActive === false };
+};
+
 export const getAllUsers = async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
@@ -177,9 +212,11 @@ export const getAllUsers = async (req, res) => {
       ];
     }
 
-    if (status) {
-      query.isBlocked = status === 'blocked';
-    }
+    // Guests are the shared platform account, whose switch is `isActive` (what
+    // sign-in checks). `isBlocked` isn't in that schema: filtering on it found
+    // nobody, and writing it was silently dropped.
+    if (status === 'blocked') query.isActive = false;
+    else if (status === 'active') query.isActive = { $ne: false };
 
     /*
      * The count does not inform the find, so they go out together.
@@ -197,7 +234,7 @@ export const getAllUsers = async (req, res) => {
       User.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit),
     ]);
 
-    res.status(200).json({ success: true, users, total, page, limit });
+    res.status(200).json({ success: true, users: users.map(withBlockedFlag), total, page, limit });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Server error fetching users' });
   }
@@ -366,7 +403,8 @@ export const getAllBookings = async (req, res) => {
     const skip = (page - 1) * limit;
     const { status, search } = req.query;
 
-    const query = {};
+    // Unpaid online holds (and expired ones) aren't bookings: hidden from every tab.
+    const query = { bookingStatus: { $nin: ['awaiting_payment', 'payment_expired'] } };
 
     if (status) {
       query.bookingStatus = status;
@@ -374,7 +412,7 @@ export const getAllBookings = async (req, res) => {
 
     // view tabs: requests (need action) · upcoming · in-house · completed · cancelled
     const VIEWS = {
-      requests: { bookingStatus: { $in: ['pending', 'awaiting_payment'] } },
+      requests: { bookingStatus: 'pending' },
       upcoming: { bookingStatus: 'confirmed' },
       inhouse: { bookingStatus: 'checked_in' },
       completed: { bookingStatus: { $in: ['checked_out', 'completed'] } },
@@ -404,6 +442,7 @@ export const getAllBookings = async (req, res) => {
       // 3. Construct OR query
       const searchConditions = [
         { bookingId: searchRegex },
+        { legacyBookingId: searchRegex },
         { userId: { $in: userIds } },
         { propertyId: { $in: propertyIds } }
       ];
@@ -429,7 +468,8 @@ export const getAllBookings = async (req, res) => {
         .populate('userId', 'name email phone')
         .populate('propertyId', 'propertyName address')
         .populate('roomTypeId', 'name')
-        .sort(view === 'upcoming' ? { checkInDate: 1 } : { createdAt: -1 })
+        // Newest booking first in every tab (Upcoming was ordered by check-in, so a new booking sank to the last page).
+        .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
         .lean(),
@@ -619,10 +659,13 @@ export const deletePartner = async (req, res) => {
 
 export const updateUserStatus = async (req, res) => {
   try {
-    const { userId, isBlocked } = req.body;
-    const user = await User.findByIdAndUpdate(userId, { isBlocked }, { new: true });
+    const { userId } = req.body;
+    const isBlocked = req.body.isBlocked === true || req.body.isBlocked === 'true';
+    // isActive is what the platform's sign-in and token checks read, so a
+    // blocked guest is signed out of every app on their next request.
+    const user = await User.findByIdAndUpdate(userId, { $set: { isActive: !isBlocked } }, { new: true });
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
-    res.status(200).json({ success: true, message: `User ${isBlocked ? 'blocked' : 'unblocked'} successfully`, user });
+    res.status(200).json({ success: true, message: `User ${isBlocked ? 'blocked' : 'unblocked'} successfully`, user: withBlockedFlag(user) });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Server error updating user status' });
   }
@@ -669,6 +712,11 @@ export const updateBookingStatus = async (req, res) => {
     booking.bookingStatus = status;
     await booking.save();
 
+    // An admin closing the stay settles it like the hotel's own check-out.
+    if (['checked_out', 'completed'].includes(status)) {
+      await settleStay(booking._id, 'admin');
+    }
+
     if (status === 'cancelled') {
       await AvailabilityLedger.deleteMany({
         source: 'platform',
@@ -714,7 +762,7 @@ export const getUserDetails = async (req, res) => {
 
     const transactions = [...walletTransactions, ...bookingTransactions].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
-    res.status(200).json({ success: true, user, bookings, wallet, transactions });
+    res.status(200).json({ success: true, user: withBlockedFlag(user), bookings, wallet, transactions });
   } catch (error) {
     console.error('Get User Details Error:', error);
     res.status(500).json({ success: false, message: 'Server error fetching user details' });
@@ -788,12 +836,13 @@ export const updatePartnerApprovalStatus = async (req, res) => {
         partner.partnerSince = new Date();
       }
 
-      // NOTIFICATION: Approved
+      // NOTIFICATION: Approved (and, for a partner who also applied for a restaurant, where that stands)
       if (partner.email) emailService.sendPartnerApprovedEmail(partner).catch(e => console.error(e));
+      const otherBusiness = await describeOtherPartnerBusiness(partner.phone, 'hotel', 'approved');
       notificationService.sendToUser(partner._id, {
-        title: 'You are approved!',
-        body: 'You are approved! Start listing your properties.'
-      }, { type: 'partner_approved' }, 'partner').catch(e => console.error(e));
+        title: 'Your hotel is approved!',
+        body: `Your hotel account is approved. Start listing your properties.${otherBusiness ? ` ${otherBusiness}` : ''}`
+      }, { type: 'partner_approved', link: '/hotel/partner/dashboard' }, 'partner').catch(e => console.error(e));
 
     } else if (status === 'rejected') { // Explicit 'rejected' check or else clause
       partner.isPartner = false;
@@ -801,7 +850,12 @@ export const updatePartnerApprovalStatus = async (req, res) => {
       // NOTIFICATION: Rejected
       const reason = req.body.reason || 'Criteria not met';
       if (partner.email) emailService.sendPartnerRejectedEmail(partner, reason).catch(e => console.error(e));
-      // Optionally push? Users can't login if rejected usually, or limited access.
+      // Push too: a partner with an approved restaurant can still sign in, and must hear about this.
+      const otherBusiness = await describeOtherPartnerBusiness(partner.phone, 'hotel', 'rejected');
+      notificationService.sendToUser(partner._id, {
+        title: 'Hotel application update',
+        body: `Your hotel application was not approved. Reason: ${reason}.${otherBusiness ? ` ${otherBusiness}` : ''}`
+      }, { type: 'partner_rejected' }, 'partner').catch(e => console.error(e));
     } else {
       partner.isPartner = false;
     }
@@ -1067,7 +1121,7 @@ export const createBroadcastNotification = async (req, res) => {
 
     // 1. Fetch Users
     if (targetAudience === 'users' || targetAudience === 'everyone' || targetAudience === 'all') {
-      const users = await User.find({ isBlocked: { $ne: true } }).select('_id');
+      const users = await User.find({ isActive: { $ne: false } }).select('_id');
       recipients.push(...users.map(u => ({ id: u._id, type: 'user' })));
     }
 
@@ -1105,6 +1159,29 @@ export const createBroadcastNotification = async (req, res) => {
           console.error(`Failed to send broadcast to ${recipient.type} ${recipient.id}:`, err);
         }
       }));
+    }
+
+    // The consumer app's notification screen reads the platform inbox, not
+    // hotel's own collection, so guests only ever got the push (when they got
+    // anything). Put the broadcast in their inbox too.
+    const guestIds = recipients.filter((r) => r.type === 'user').map((r) => r.id);
+    if (guestIds.length) {
+      // One id per broadcast: the inbox is unique on (broadcastId, owner), and a
+      // null id would clash with this guest's previous hotel broadcast.
+      const inboxBroadcastId = new mongoose.Types.ObjectId();
+      await InboxNotification.insertMany(
+        guestIds.map((ownerId) => ({
+          ownerType: 'USER',
+          ownerId,
+          title,
+          message: body,
+          category: 'hotel',
+          source: 'ADMIN_BROADCAST',
+          broadcastId: inboxBroadcastId,
+          metadata: { module: 'hotel' },
+        })),
+        { ordered: false },
+      ).catch((err) => console.error('Hotel broadcast inbox write failed:', err?.message || err));
     }
 
     // 4. Log for Admin (Sent Tab)
@@ -1619,5 +1696,83 @@ export const getWalletsPendingVerification = async (_req, res) => {
   } catch (error) {
     console.error('Pending Verification Error:', error);
     res.status(500).json({ success: false, message: 'Failed to load pending verifications' });
+  }
+};
+
+/**
+ * GET /admin/commissions
+ * The commission model as it really runs, like food's restaurant commissions:
+ * the platform default (Settings), each property's own rate where the admin
+ * set one, and what was actually earned — summed from the commission stored
+ * on each booking, never recomputed from revenue.
+ */
+const EARNING_STATUSES = ['confirmed', 'checked_in', 'checked_out', 'completed'];
+export const getCommissionOverview = async (req, res) => {
+  try {
+    const settings = await PlatformSettings.getSettings();
+    const [totals] = await Booking.aggregate([
+      { $match: { bookingStatus: { $in: EARNING_STATUSES } } },
+      {
+        $group: {
+          _id: null,
+          bookings: { $sum: 1 },
+          // Stay value before tax and coupon: room nights + extra guests.
+          gross: { $sum: { $add: [{ $ifNull: ['$baseAmount', 0] }, { $ifNull: ['$extraCharges', 0] }] } },
+          commission: { $sum: { $ifNull: ['$adminCommission', 0] } },
+          discount: { $sum: { $ifNull: ['$discount', 0] } },
+          payout: { $sum: { $ifNull: ['$partnerPayout', 0] } },
+        },
+      },
+    ]);
+    const properties = await Property.find({ status: { $in: ['approved', 'pending'] } })
+      .select('propertyName propertyType status commission partnerId address.city')
+      .populate('partnerId', 'name phone')
+      .sort({ propertyName: 1 })
+      .lean();
+    res.json({
+      success: true,
+      defaultCommission: Number(settings.defaultCommission) || 10,
+      totals: totals || { bookings: 0, gross: 0, commission: 0, discount: 0, payout: 0 },
+      properties: properties.map((p) => ({
+        _id: p._id,
+        propertyName: p.propertyName,
+        propertyType: p.propertyType,
+        status: p.status,
+        city: p.address?.city || '',
+        partnerName: p.partnerId?.name || '',
+        commission: p.commission?.type && Number.isFinite(Number(p.commission?.value)) ? p.commission : null,
+      })),
+    });
+  } catch (error) {
+    console.error('Commission overview error:', error);
+    res.status(500).json({ success: false, message: 'Could not load commissions' });
+  }
+};
+
+/**
+ * PUT /admin/properties/:id/commission  { type: 'percentage'|'amount', value } | { reset: true }
+ * Applies to bookings made from now on; past bookings keep the commission they stored.
+ */
+export const updatePropertyCommission = async (req, res) => {
+  try {
+    const { type, value, reset } = req.body || {};
+    let update;
+    if (reset) {
+      update = { $unset: { commission: 1 } };
+    } else {
+      const num = Number(value);
+      if (!['percentage', 'amount'].includes(type) || !Number.isFinite(num) || num < 0) {
+        return res.status(400).json({ success: false, message: 'Give a percentage (0-100) or a fixed amount' });
+      }
+      if (type === 'percentage' && num > 100) {
+        return res.status(400).json({ success: false, message: 'Percentage must be between 0 and 100' });
+      }
+      update = { $set: { commission: { type, value: num } } };
+    }
+    const property = await Property.findByIdAndUpdate(req.params.id, update, { new: true }).select('propertyName commission').lean();
+    if (!property) return res.status(404).json({ success: false, message: 'Property not found' });
+    res.json({ success: true, property });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Could not save commission' });
   }
 };

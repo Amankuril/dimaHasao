@@ -155,7 +155,7 @@ const AdminUserDetail = () => {
                 try {
                     const res = await adminService.updateUserStatus(user._id, !isBlocked);
                     if (res.success) {
-                        toast.success(`User ${isBlocked ?'blocked' : 'unblocked'} successfully`);
+                        toast.success(`User ${isBlocked ? 'unblocked' : 'blocked'} successfully`);
                         fetchUserDetails();
                     }
                 } catch {

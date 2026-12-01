@@ -196,16 +196,6 @@ const AdminUsers = () => {
                 </div>
                 <div className="flex gap-2 w-full md:w-auto">
                     <select
-                        value={filters.role}
-                        onChange={(e) => handleFilterChange('role', e.target.value)}
-                        className="px-4 py-2 bg-neutral-50 border border-transparent rounded-lg text-sm outline-none focus:bg-white focus:border-neutral-400 transition-colors"
-                    >
-                        <option value="">All roles</option>
-                        <option value="user">User</option>
-                        <option value="partner">Partner</option>
-                        <option value="admin">Admin</option>
-                    </select>
-                    <select
                         value={filters.status}
                         onChange={(e) => handleFilterChange('status', e.target.value)}
                         className="px-4 py-2 bg-neutral-50 border border-transparent rounded-lg text-sm outline-none focus:bg-white focus:border-neutral-400 transition-colors"

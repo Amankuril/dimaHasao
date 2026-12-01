@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
+import { createPortal } from 'react-dom';
 import {
     Building2, Search, Filter, MoreVertical, MapPin,
     CheckCircle, XCircle, Clock, Star, ShieldAlert, Trash2, Edit, Eye, Loader2,
@@ -8,12 +9,38 @@ import {
 } from 'lucide-react';
 import ConfirmationModal from '../components/ConfirmationModal';
 import adminService from '../../../services/adminService';
-import { categoryService } from '../../../services/categoryService';
 import toast from 'react-hot-toast';
 import StatusDot from '../components/StatusDot';
+import { resolveAssetUrl } from '@/shared/utils/assetUrl';
 import ViewTabs, { useListView } from '../components/ViewTabs';
 
 const PropertyStatusBadge = ({ status }) => <StatusDot status={status} />;
+
+const coverOf = (p) => {
+    const first = Array.isArray(p?.propertyImages) ? p.propertyImages[0] : null;
+    return resolveAssetUrl(p?.coverImage || (typeof first === 'string' ? first : first?.url) || '');
+};
+
+const PropertyThumb = ({ property }) => {
+    const [broken, setBroken] = useState(false);
+    const src = coverOf(property);
+    if (src && !broken) {
+        return (
+            <img
+                src={src}
+                alt=""
+                loading="lazy"
+                onError={() => setBroken(true)}
+                className="w-10 h-10 rounded-lg object-cover shrink-0 border border-neutral-200 bg-neutral-100"
+            />
+        );
+    }
+    return (
+        <div className="w-10 h-10 rounded-lg bg-neutral-900 text-white flex items-center justify-center shrink-0 border border-white shadow-sm">
+            <Building2 size={18} />
+        </div>
+    );
+};
 
 const AdminProperties = () => {
     const [view, setView] = useListView('live');
@@ -31,22 +58,29 @@ const AdminProperties = () => {
         type: ''
     });
 
-    const [dynamicCategories, setDynamicCategories] = useState([]);
 
     const [activeDropdown, setActiveDropdown] = useState(null);
+    const [dropdownPos, setDropdownPos] = useState(null);
+    const dropdownRef = useRef(null);
+    // The menu is fixed to the viewport now: close it when the page moves under it.
+    useEffect(() => {
+        if (!activeDropdown) return undefined;
+        const close = () => setActiveDropdown(null);
+        const onPress = (e) => {
+            if (dropdownRef.current?.contains(e.target) || e.target.closest?.('[data-dropdown-trigger]')) return;
+            close();
+        };
+        window.addEventListener('scroll', close, true);
+        window.addEventListener('resize', close);
+        document.addEventListener('mousedown', onPress);
+        return () => {
+            window.removeEventListener('scroll', close, true);
+            window.removeEventListener('resize', close);
+            document.removeEventListener('mousedown', onPress);
+        };
+    }, [activeDropdown]);
     const [modalConfig, setModalConfig] = useState({ isOpen: false, title: '', message: '', type: 'danger', onConfirm: () => { } });
 
-    useEffect(() => {
-        const fetchCategories = async () => {
-            try {
-                const cats = await categoryService.getActiveCategories();
-                setDynamicCategories(cats || []);
-            } catch (err) {
-                console.error("Failed to fetch categories:", err);
-            }
-        };
-        fetchCategories();
-    }, []);
 
     const fetchProperties = useCallback(async (page, currentFilters) => {
         const token = localStorage.getItem('adminToken');
@@ -251,9 +285,6 @@ const AdminProperties = () => {
                         <option value="resort">Resort</option>
                         <option value="homestay">Homestay</option>
                         <option value="lodge">Lodge</option>
-                        {dynamicCategories.map(cat => (
-                            <option key={cat._id} value={cat._id}>{cat.displayName}</option>
-                        ))}
                     </select>
                 </div>
             </div>
@@ -293,9 +324,8 @@ const AdminProperties = () => {
                                             >
                                                 <td className="p-4">
                                                     <Link to={`/hotel/admin/properties/${property._id}`} className="flex items-center gap-3">
-                                                        <div className="w-10 h-10 rounded-lg bg-neutral-900 text-white flex items-center justify-center shrink-0 border border-white shadow-sm">
-                                                            <Building2 size={18} />
-                                                        </div>
+                                                        {/* The property's own cover photo; the building icon only when it has none. */}
+                                                        <PropertyThumb property={property} />
                                                         <div>
                                                             <div className="flex items-center gap-2">
                                                                 <p className="text-sm font-medium text-neutral-900">{property.propertyName || 'Untitled'}</p>
@@ -341,14 +371,30 @@ const AdminProperties = () => {
                                                 </td>
                                                 <td className="p-4 text-center relative">
                                                     <button
-                                                        onClick={(e) => { e.stopPropagation(); setActiveDropdown(activeDropdown === property._id ? null : property._id); }}
+                                                        data-dropdown-trigger
+                                                        aria-label="Property actions"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            // Fixed position under the button: inside the table's overflow
+                                                            // wrapper the menu was clipped and its actions hidden.
+                                                            const r = e.currentTarget.getBoundingClientRect();
+                                                            const below = window.innerHeight - r.bottom > 180;
+                                                            setDropdownPos({ left: Math.max(8, r.right - 176), top: below ? r.bottom + 4 : undefined, bottom: below ? undefined : window.innerHeight - r.top + 4 });
+                                                            setActiveDropdown(activeDropdown === property._id ? null : property._id);
+                                                        }}
                                                         className="p-2 hover:bg-neutral-100 rounded-full text-neutral-500 hover:text-black transition-colors"
                                                     >
                                                         <MoreVertical size={16} />
                                                     </button>
 
-                                                    {activeDropdown === property._id && (
-                                                        <div className="absolute right-8 top-8 w-40 bg-white border border-neutral-200 rounded-lg shadow-xl z-20 py-1 text-left">
+                                                    {activeDropdown === property._id && dropdownPos && createPortal(
+                                                        <div
+                                                            ref={dropdownRef}
+                                                            onMouseDown={(e) => e.stopPropagation()}
+                                                            onClick={(e) => e.stopPropagation()}
+                                                            style={{ position: 'fixed', left: dropdownPos.left, top: dropdownPos.top, bottom: dropdownPos.bottom }}
+                                                            className="w-44 bg-white border border-neutral-200 rounded-lg shadow-xl z-[1000] py-1 text-left"
+                                                        >
                                                             <Link to={`/hotel/admin/properties/${property._id}`} className="flex items-center gap-2 px-4 py-2 hover:bg-neutral-50 text-xs font-medium text-neutral-700">
                                                                 <Eye size={14} /> View details
                                                             </Link>
@@ -366,7 +412,8 @@ const AdminProperties = () => {
                                                             <button onClick={() => handleAction('delete', property)} className="w-full flex items-center gap-2 px-4 py-2 hover:bg-red-50 text-xs font-medium text-red-700">
                                                                 <Trash2 size={14} /> Delete property
                                                             </button>
-                                                        </div>
+                                                        </div>,
+                                                        document.body
                                                     )}
                                                 </td>
                                             </motion.tr>

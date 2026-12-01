@@ -56,25 +56,31 @@ const AdminLegalPages = () => {
     setMessage('');
     setError('');
     try {
+      // Only pages with content: the server requires it, so one blank page
+      // (say About, while editing Terms) failed the whole save.
       const entries = SLUG_META.map(({ slug, label }) => {
         const page = pages[slug] || {};
         return {
           audience,
           slug,
-          title: page.title || label,
+          title: (page.title || label).trim(),
           content: page.content || '',
           isActive: page.isActive !== false
         };
-      });
+      }).filter((entry) => entry.content.trim());
 
+      if (!entries.length) {
+        setError('Write something in at least one page before saving.');
+        return;
+      }
       for (const entry of entries) {
         await adminService.saveLegalPage(entry);
       }
 
-      setMessage('Legal pages saved successfully.');
+      setMessage(`${entries.length === 1 ? '1 page' : `${entries.length} pages`} saved.`);
       await loadPages(audience);
     } catch (e) {
-      setError('Failed to save changes. Please try again.');
+      setError(e?.response?.data?.message || 'Failed to save changes. Please try again.');
     } finally {
       setSaving(false);
     }

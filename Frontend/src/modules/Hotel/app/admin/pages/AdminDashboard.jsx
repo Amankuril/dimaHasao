@@ -166,21 +166,21 @@ const AdminDashboard = () => {
                 <StatCard
                     label="Paid revenue, all time"
                     value={formatCurrency(stats.totalRevenue)}
-                    change={<Change value={stats.trends?.revenue} what="this month vs last month" />}
+                    change={<Change value={stats.trends?.revenue} what="month to date vs same days last month" />}
                     loading={loading}
                     onClick={() => navigate('/hotel/admin/finance')}
                 />
                 <StatCard
                     label="Bookings"
                     value={formatCount(stats.totalBookings)}
-                    change={<Change value={stats.trends?.bookings} what="this month vs last month" />}
+                    change={<Change value={stats.trends?.bookings} what="month to date vs same days last month" />}
                     loading={loading}
                     onClick={() => navigate('/hotel/admin/bookings')}
                 />
                 <StatCard
                     label="Guests registered"
                     value={formatCount(stats.totalUsers)}
-                    change={<Change value={stats.trends?.users} what="new sign-ups vs last month" />}
+                    change={<Change value={stats.trends?.users} what="new sign-ups vs same days last month" />}
                     loading={loading}
                     onClick={() => navigate('/hotel/admin/users')}
                 />

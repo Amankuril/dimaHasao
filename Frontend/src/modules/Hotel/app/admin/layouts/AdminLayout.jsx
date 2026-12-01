@@ -18,7 +18,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
     LayoutDashboard, Users, Building2, Calendar, Wallet,
     Settings, Bell, Search, LogOut, X, DollarSign, Star, Tag, FileText,
-    MessageSquare, CircleHelp, Home, LayoutGrid,
+    MessageSquare, CircleHelp, Home,
     
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -45,7 +45,6 @@ const MENU_ITEMS = [
     { icon: Building2, label: 'Registered partners', path: `${HOTEL_ADMIN_BASE}/partners?view=registered`, isDefaultFor: `${HOTEL_ADMIN_BASE}/partners` },
     { icon: Home, label: 'Property requests', path: `${HOTEL_ADMIN_BASE}/properties?view=requests`, badgeKey: 'propertyRequests' },
     { icon: Home, label: 'Live properties', path: `${HOTEL_ADMIN_BASE}/properties?view=live`, isDefaultFor: `${HOTEL_ADMIN_BASE}/properties` },
-    { icon: LayoutGrid, label: 'Categories', path: `${HOTEL_ADMIN_BASE}/categories` },
     { icon: Calendar, label: 'Bookings', path: `${HOTEL_ADMIN_BASE}/bookings` },
     { icon: Star, label: 'Reviews', path: `${HOTEL_ADMIN_BASE}/reviews` },
     { icon: Bell, label: 'Notifications', path: `${HOTEL_ADMIN_BASE}/notifications`, badgeKey: 'unread' },
@@ -101,13 +100,18 @@ const AdminLayout = () => {
 
     useEffect(() => {
         loadNotifications();
+        // New partners and properties land in the bell without a page reload.
+        const bellTimer = setInterval(loadNotifications, 30000);
         function handleClickOutside(event) {
             if (notifRef.current && !notifRef.current.contains(event.target)) {
                 setIsNotifOpen(false);
             }
         }
         document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
+        return () => {
+            clearInterval(bellTimer);
+            document.removeEventListener('mousedown', handleClickOutside);
+        };
     }, []);
 
     const loadNotifications = async () => {

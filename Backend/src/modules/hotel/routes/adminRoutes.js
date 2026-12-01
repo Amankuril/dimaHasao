@@ -22,6 +22,8 @@ import {
   getContactMessages,
   updateContactStatus,
   getPlatformSettings,
+  getCommissionOverview,
+  updatePropertyCommission,
   updatePlatformSettings,
   verifyPropertyDocuments,
   getHotelDetails,
@@ -89,6 +91,8 @@ router.get('/legal-pages', getLegalPages);
 router.post('/legal-pages', upsertLegalPage);
 router.get('/contact-messages', getContactMessages);
 router.put('/contact-messages/:id/status', updateContactStatus);
+router.get('/commissions', getCommissionOverview);
+router.put('/properties/:id/commission', updatePropertyCommission);
 router.get('/platform-settings', getPlatformSettings);
 router.put('/platform-settings', updatePlatformSettings);
 

@@ -21,6 +21,17 @@ const adminService = {
     return response.data;
   },
 
+  // Commission (platform default + per-property, as for food restaurants)
+  getCommissionOverview: async () => {
+    const response = await axiosInstance.get('/admin/commissions');
+    return response.data;
+  },
+
+  updatePropertyCommission: async (propertyId, payload) => {
+    const response = await axiosInstance.put(`/admin/properties/${propertyId}/commission`, payload);
+    return response.data;
+  },
+
   // Settlement
   getWithdrawals: async (params = {}) => {
     const response = await axiosInstance.get('/admin/withdrawals', { params });
@@ -212,7 +223,8 @@ const adminService = {
   // FAQ Management
   getAllFaqs: async (params) => {
     const response = await axiosInstance.get('/faqs/admin', { params });
-    return response.data;
+    // { success, faqs }: the page filters the list, and filtering the object crashed it.
+    return Array.isArray(response.data?.faqs) ? response.data.faqs : [];
   },
 
   createFaq: async (payload) => {

@@ -21,7 +21,6 @@ const AdminHotelDetail = L(() => import('./app/admin/pages/AdminHotelDetail'));
 const AdminReviews = L(() => import('./app/admin/pages/AdminReviews'));
 const AdminFinance = L(() => import('./app/admin/pages/AdminFinance'));
 const AdminOffers = L(() => import('./app/admin/pages/AdminOffers'));
-const AdminCategories = L(() => import('./app/admin/pages/AdminCategories'));
 const AdminNotifications = L(() => import('./app/admin/pages/AdminNotifications'));
 const AdminSettings = L(() => import('./app/admin/pages/AdminSettings'));
 const AdminFaqs = L(() => import('./app/admin/pages/AdminFaqs'));
@@ -132,7 +131,8 @@ export default function HotelRoutes() {
             <Route path="reviews" element={<AdminReviews />} />
             <Route path="finance" element={<AdminFinance />} />
             <Route path="offers" element={<AdminOffers />} />
-            <Route path="categories" element={<AdminCategories />} />
+            {/* Categories page removed: stays are the four fixed types (hotel, resort, homestay, lodge). */}
+            <Route path="categories" element={<Navigate to="../properties" replace />} />
             <Route path="notifications" element={<AdminNotifications />} />
             <Route path="faqs" element={<AdminFaqs />} />
             <Route path="legal" element={<AdminLegalPages />} />
