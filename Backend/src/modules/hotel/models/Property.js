@@ -108,6 +108,12 @@ const propertySchema = new mongoose.Schema({
     enum: ["draft", "pending", "approved", "rejected"],
     default: "draft"
   },
+  // Admin's commission for this property, as for food restaurants: a percentage
+  // of the stay or a fixed amount per booking. Unset = the platform default.
+  commission: {
+    type: { type: String, enum: ["percentage", "amount"], default: undefined },
+    value: { type: Number, min: 0, default: undefined }
+  },
 
   isLive: { type: Boolean, default: false },
 

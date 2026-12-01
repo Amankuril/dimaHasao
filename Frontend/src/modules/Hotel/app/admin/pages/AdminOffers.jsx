@@ -8,6 +8,24 @@ import {
 } from 'lucide-react';
 import { axiosInstance } from '../store/adminStore';
 import toast from 'react-hot-toast';
+import { resolveAssetUrl } from '@/shared/utils/assetUrl';
+
+/*
+ * An offer's picture, or a plain coupon tile when there is none (or it fails
+ * to load). Stored images are /uploads/... paths, resolved against the API host.
+ */
+const OfferImage = ({ src, className, iconSize = 24 }) => {
+  const [broken, setBroken] = useState(false);
+  const url = resolveAssetUrl(src || '');
+  if (!url || broken) {
+    return (
+      <div className={`${className} flex items-center justify-center bg-gradient-to-br from-[#0a4d2b] to-[#14532d] text-white/80`}>
+        <TicketPercent size={iconSize} />
+      </div>
+    );
+  }
+  return <img src={url} alt="" onError={() => setBroken(true)} className={className} />;
+};
 
 const AdminOffers = () => {
   const [offers, setOffers] = useState([]);
@@ -255,7 +273,7 @@ const AdminOffers = () => {
               className="bg-white rounded-xl overflow-hidden border border-neutral-900/[0.08] hover:shadow-xl transition-colors group"
             >
               <div className="relative h-48 bg-neutral-200">
-                <img src={offer.image} className="w-full h-full object-cover transition-transform duration-700" />
+                <OfferImage src={offer.image} className="w-full h-full object-cover transition-transform duration-700" iconSize={40} />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex flex-col justify-end p-5">
                   <div className="flex justify-between items-end">
                     <div>
@@ -334,7 +352,7 @@ const AdminOffers = () => {
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-lg overflow-hidden flex-shrink-0">
-                        <img src={offer.image} className="w-full h-full object-cover" />
+                        <OfferImage src={offer.image} className="w-full h-full object-cover" iconSize={18} />
                       </div>
                       <div>
                         <p className="text-sm font-medium text-neutral-900">{offer.title}</p>
@@ -565,7 +583,7 @@ const AdminOffers = () => {
                     <div className="flex items-center gap-4">
                       <div className="w-20 h-20 bg-neutral-100 rounded-2xl overflow-hidden shadow-inner flex items-center justify-center border border-dashed border-neutral-300 group-hover:border-accent transition-colors">
                         {imagePreview || formData.image ? (
-                          <img src={imagePreview || formData.image} className="w-full h-full object-cover" />
+                          <img src={imagePreview || resolveAssetUrl(formData.image)} alt="" className="w-full h-full object-cover" />
                         ) : (
                           <ImageIcon className="text-neutral-300" size={24} />
                         )}

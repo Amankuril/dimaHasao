@@ -1,4 +1,5 @@
 import Offer from '../models/Offer.js';
+import { uploadToCloudinary } from '../utils/cloudinary.js';
 import Booking from '../models/Booking.js';
 
 /**
@@ -8,7 +9,7 @@ import Booking from '../models/Booking.js';
  */
 export const getActiveOffers = async (req, res) => {
   try {
-    const offers = await Offer.find({
+    let offers = await Offer.find({
       isActive: true,
       startDate: { $lte: new Date() },
       $or: [
@@ -17,49 +18,10 @@ export const getActiveOffers = async (req, res) => {
       ]
     }).sort({ createdAt: -1 });
 
-    // Seed default if empty
-    if (offers.length === 0) {
-      // ... same seed logic ...
-      const seedOffers = [
-        {
-          title: "New User Special",
-          subtitle: "Flat ₹100 Off on your first booking",
-          description: "Applicable on all hotels for new users.",
-          code: "NEWRUKKO",
-          discountType: "flat",
-          discountValue: 100,
-          minBookingAmount: 500,
-          image: "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=600&q=80",
-          bg: "bg-[#004F4D]",
-          btnText: "Apply Now",
-          userLimit: 1
-        },
-        {
-          title: "Winter Wonderland",
-          subtitle: "Get 15% Off up to ₹500",
-          description: "Special winter discount for premium stays.",
-          code: "WINTER15",
-          discountType: "percentage",
-          discountValue: 15,
-          maxDiscount: 500,
-          minBookingAmount: 1000,
-          image: "https://images.unsplash.com/photo-1578683010236-d716f9a3f461?w=600&q=80",
-          bg: "bg-[#1A1A1A]",
-          btnText: "Grab Deal",
-          userLimit: 2
-        }
-      ];
-
-      for (const so of seedOffers) {
-        const exists = await Offer.findOne({ code: so.code });
-        if (!exists) {
-          await Offer.create(so);
-        }
-      }
-
-      const freshOffers = await Offer.find({ isActive: true });
-      return res.json(freshOffers);
-    }
+    // No seeding. When the list was empty this created the previous product's
+    // demo coupons (NEWRUKKO ₹100 off, WINTER15) as real, redeemable offers.
+    // Coupons are only what an admin creates.
+    offers = offers.filter((o) => !(Number(o.usageLimit) > 0 && Number(o.usageCount || 0) >= Number(o.usageLimit)));
 
     // Filter by userLimit if user is logged in
     if (req.user) {
@@ -164,9 +126,12 @@ export const createOffer = async (req, res) => {
   try {
     const offerData = { ...req.body };
 
-    // If a file was uploaded via multer/cloudinary
+    // multer only parked the file on disk; req.file.path is a server filesystem
+    // path, not a URL, so the offer image never loaded. Store it like every
+    // other hotel image and save the public /uploads URL.
     if (req.file) {
-      offerData.image = req.file.path;
+      const stored = await uploadToCloudinary(req.file.path, 'offers');
+      offerData.image = stored.url;
     }
 
     const offer = new Offer(offerData);
@@ -196,8 +161,12 @@ export const getAllOffers = async (req, res) => {
 export const updateOffer = async (req, res) => {
   try {
     const offerData = { ...req.body };
+    // multer only parked the file on disk; req.file.path is a server filesystem
+    // path, not a URL, so the offer image never loaded. Store it like every
+    // other hotel image and save the public /uploads URL.
     if (req.file) {
-      offerData.image = req.file.path;
+      const stored = await uploadToCloudinary(req.file.path, 'offers');
+      offerData.image = stored.url;
     }
 
     const offer = await Offer.findByIdAndUpdate(req.params.id, offerData, { new: true });

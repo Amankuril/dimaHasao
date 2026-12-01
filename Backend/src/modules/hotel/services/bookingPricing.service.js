@@ -17,6 +17,9 @@ import Offer from '../models/Offer.js';
 import PaymentConfig from '../config/payment.config.js';
 import { priceStay, countNights, istCalendarDay, MAX_STAY_NIGHTS } from '../utils/nightlyPricing.js';
 
+/** Adults a room's nightly rate covers; more pay the room's extra-adult rate. */
+export const INCLUDED_ADULTS_PER_ROOM = 2;
+
 /**
  * Units left for a room type across a date range.
  * @returns {Promise<{totalInventory: number, blockedUnits: number, availableUnits: number}>}
@@ -312,8 +315,17 @@ export const quoteStay = async ({
   // Recorded for reference; the nightly breakdown is the real basis.
   const pricePerNight = totalNights > 0 ? Math.round(baseAmount / totalNights / units) : 0;
 
-  const extraAdults = guests.extraAdults || 0;
-  const extraChildren = guests.extraChildren || 0;
+  /*
+   * Extra guests were read from guests.extraAdults / extraChildren, which no
+   * client sends, so a third adult or any child was never charged. Worked out
+   * here instead: the room rate covers up to INCLUDED_ADULTS_PER_ROOM adults
+   * (fewer if the room fits fewer); each adult above that, up to the room's
+   * capacity, pays extraAdultPrice. Every child pays extraChildPrice, when
+   * the property set one.
+   */
+  const includedAdults = (adultsPerUnit > 0 ? Math.min(INCLUDED_ADULTS_PER_ROOM, adultsPerUnit) : INCLUDED_ADULTS_PER_ROOM) * units;
+  const extraAdults = Math.max(0, adultCount - includedAdults);
+  const extraChildren = childCount;
   const extraAdultPrice = (roomType.extraAdultPrice || 0) * extraAdults * totalNights;
   const extraChildPrice = (roomType.extraChildPrice || 0) * extraChildren * totalNights;
   const extraCharges = extraAdultPrice + extraChildPrice;
@@ -332,13 +344,27 @@ export const quoteStay = async ({
   const taxableAmount = grossAmount - coupon.discountAmount;
   const totalAmount = taxableAmount + taxes;
 
-  let adminCommission = Math.round((grossAmount * commissionRate) / 100);
-  if (adminCommission < PaymentConfig.minCommission) {
-    adminCommission = PaymentConfig.minCommission;
+  // This property's own commission (admin-set, like a food restaurant's) wins
+  // over the platform default; the default keeps its minimum per booking.
+  const override = property.commission;
+  let adminCommission;
+  if (override && Number.isFinite(Number(override.value)) && override.type === 'amount') {
+    adminCommission = Math.round(Number(override.value));
+  } else if (override && Number.isFinite(Number(override.value)) && override.type === 'percentage') {
+    adminCommission = Math.round((grossAmount * Number(override.value)) / 100);
+  } else {
+    adminCommission = Math.round((grossAmount * commissionRate) / 100);
+    if (adminCommission < PaymentConfig.minCommission) {
+      adminCommission = PaymentConfig.minCommission;
+    }
   }
+  adminCommission = Math.min(adminCommission, grossAmount);
 
-  // TotalAmount - Tax - Commission = Gross - Discount - Commission.
-  const partnerPayout = Math.floor(totalAmount - taxes - adminCommission);
+  // Coupons are the platform's (only admins create them), so the platform pays
+  // for the discount: the hotel earns on the full stay, gross - commission.
+  // It used to be total - tax - commission, i.e. the coupon came out of the
+  // hotel's pocket.
+  const partnerPayout = Math.floor(grossAmount - adminCommission);
 
   // A stay that prices to nothing (an unpriced room, a coupon that ate the
   // whole bill) must not be sold: the booking flow settles a zero balance as

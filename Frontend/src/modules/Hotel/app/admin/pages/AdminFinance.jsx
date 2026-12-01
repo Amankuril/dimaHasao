@@ -9,6 +9,7 @@ import PayoutSettlements from '../components/PayoutSettlements';
 import adminService from '../../../services/adminService';
 import toast from 'react-hot-toast';
 import StatusDot from '../components/StatusDot';
+import CommissionPanel from '../components/CommissionPanel';
 
 const currency = (n) => `₹${(n || 0).toLocaleString()}`;
 
@@ -28,7 +29,11 @@ const AdminFinance = () => {
     const [loading, setLoading] = useState(true);
     const [statusFilter, setStatusFilter] = useState('All statuses');
     const [modalConfig, setModalConfig] = useState({ isOpen: false, title: '', message: '', type: 'success', onConfirm: () => { } });
-    const commissionRate = 0.20;
+    // Real figures: the commission stored on each booking and the configured
+    // rate (this read a fixed 20% and multiplied it into total revenue).
+    const [commissionOverview, setCommissionOverview] = useState(null);
+    const defaultRate = commissionOverview?.defaultCommission;
+    const earned = commissionOverview?.totals || null;
 
     useEffect(() => {
         const fetchData = async () => {
@@ -88,9 +93,9 @@ const AdminFinance = () => {
                     icon={TrendingUp}
                 />
                 <FinanceStatCard
-                    title="Commissions (20%)"
-                    value={currency(Math.round((stats?.totalRevenue || 0) * commissionRate))}
-                    subtext={`From ${stats?.confirmedBookings || 0} bookings`}
+                    title="Commission earned"
+                    value={earned ? currency(earned.commission) : '—'}
+                    subtext={earned ? `From ${earned.bookings} confirmed bookings${earned.discount ? ` · coupons paid by platform ${currency(earned.discount)}` : ''}` : ''}
                     color="text-neutral-900"
                     icon={Wallet}
                 />
@@ -106,23 +111,25 @@ const AdminFinance = () => {
                                 <Wallet size={16} className="text-neutral-900" />
                                 Commissions
                             </h3>
-                            <p className="text-xs text-neutral-500 mt-0.5">20% on confirmed bookings</p>
+                            <p className="text-xs text-neutral-500 mt-0.5">{defaultRate != null ? `Default ${defaultRate}% of the stay; some properties may have their own rate` : 'On confirmed bookings'}</p>
                         </div>
                     </div>
                     <div className="p-4">
                         <div className="space-y-3">
                             <div className="flex justify-between items-center p-3 bg-neutral-50 rounded-lg">
                                 <p className="text-xs font-medium text-neutral-900">Bookings</p>
-                                <p className="text-xs font-medium text-neutral-900">{stats?.totalBookings || 0}</p>
+                                <p className="text-xs font-medium text-neutral-900">{earned ? earned.bookings : stats?.totalBookings || 0}</p>
                             </div>
                             <div className="flex justify-between items-center p-3 bg-neutral-50 rounded-lg">
                                 <p className="text-xs font-medium text-neutral-900">Earnings</p>
-                                <p className="text-xs font-medium text-neutral-900">{currency(Math.round((stats?.totalRevenue || 0) * commissionRate))}</p>
+                                <p className="text-xs font-medium text-neutral-900">{earned ? currency(earned.commission) : '—'}</p>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
+
+            <CommissionPanel onOverview={setCommissionOverview} />
 
             <PayoutSettlements />
 
@@ -193,7 +200,8 @@ const AdminFinance = () => {
                     Revenue model
                 </h4>
                 <div className="text-sm text-neutral-700 space-y-3">
-                    <p><strong>Booking Commission:</strong> Platform earns 20% commission on every confirmed room booking.</p>
+                    <p><strong>Booking commission:</strong> the platform earns {defaultRate != null ? `${defaultRate}%` : 'the default rate'} of each confirmed stay (room nights and extra guests), or the property&apos;s own rate where one is set above.</p>
+                    <p><strong>Coupons:</strong> paid by the platform. The hotel earns on the full stay; the discount comes out of the platform&apos;s share.</p>
                 </div>
             </div>
         </div>
