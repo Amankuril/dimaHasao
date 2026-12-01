@@ -583,7 +583,7 @@ export default function Cart() {
                 returnKeyType="done"
                 accessibilityLabel="Recipient phone number"
               />
-              <Text style={[type.caption, { color: color.textMuted }]}>Agar aap kisi aur ke liye order kar rahe ho, to yahan uska naam aur phone save kar do.</Text>
+              <Text style={[type.caption, { color: color.textMuted }]}>Ordering for someone else? Save their name and phone number here.</Text>
             </View>
           ) : null}
         </Card>
@@ -823,7 +823,7 @@ export default function Cart() {
 
       {/* All coupons */}
       <BottomSheet visible={showCouponSheet && !appliedCoupon && !isCartUnavailable} onClose={() => setShowCouponSheet(false)} backdrop={color.overlay} panelStyle={[styles.sheet, { maxHeight: height * 0.85 }]}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flexShrink: 1 }}>
+        <KeyboardAvoidingView behavior="padding" style={{ flexShrink: 1 }}>
           <View style={[styles.sheetHead, { paddingTop: space.lg, borderBottomWidth: 1, borderBottomColor: color.border }]}>
             <View style={{ flex: 1 }}>
               <Text style={[type.heading, { color: color.text }]} accessibilityRole="header">

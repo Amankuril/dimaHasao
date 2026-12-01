@@ -1000,6 +1000,15 @@ export default function Home({ homeMode = null }) {
     router.push({ pathname: '/food/user/search', params: { mode: 'delivery' } });
   }, [isTakeawayActive]);
 
+  // The mic: open search and start listening at once.
+  const handleVoiceSearch = useCallback(() => {
+    if (isTakeawayActive) {
+      setTakeawaySearchOpen(true);
+      return;
+    }
+    router.push({ pathname: '/food/user/search', params: { mode: 'delivery', voice: '1' } });
+  }, [isTakeawayActive]);
+
   const onToggleFavorite = (restaurant, restaurantSlug, favorite) => {
     if (favorite) {
       setSelectedRestaurantSlug(restaurantSlug);
@@ -1068,6 +1077,7 @@ export default function Home({ homeMode = null }) {
             <HomeHeader
               location={effectiveLocation}
               handleSearchFocus={handleSearchFocus}
+              handleVoiceSearch={handleVoiceSearch}
               placeholderIndex={placeholderIndex}
               placeholders={placeholders}
               vegMode={vegMode}
@@ -1287,7 +1297,7 @@ export default function Home({ homeMode = null }) {
       {isStickyHeaderVisible && !isTakeawayActive ? (
         <View style={styles.sticky}>
           <View style={styles.stickyRow}>
-            <SearchPill onPress={handleSearchFocus} staticText placeholder={'Search "biryani"'} style={styles.stickySearch} />
+            <SearchPill onPress={handleSearchFocus} onMicPress={handleVoiceSearch} staticText placeholder={'Search "biryani"'} style={styles.stickySearch} />
             <VegModeToggle ref={stickyVegToggleRef} vegMode={vegMode} onChange={handleVegModeChange} dark={false} compact />
           </View>
           <CategoryRail categories={displayCategories} sticky />

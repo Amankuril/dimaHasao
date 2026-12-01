@@ -2347,7 +2347,9 @@ export function useCartPage() {
     setOrderSuccessSavingsAmount(0)
     setShowOrderSuccess(false)
     setShowPlacingOrder(false)
-    navigate(`/user/orders/${placedOrderId}?confirmed=true`, {
+    // The cart has just shown its own "Order placed" screen; `?confirmed=true`
+    // made tracking open a second one straight after it.
+    navigate(`/user/orders/${placedOrderId}`, {
       replace: true,
       state: { order: placedOrderObj, fromOrderPlaced: true, from: 'cart' }
     })

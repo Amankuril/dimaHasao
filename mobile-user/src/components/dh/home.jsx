@@ -8,6 +8,7 @@ import { Press } from '../ui';
 import { Dialog } from '../kit';
 import { StripeBorder } from './Header';
 import { useBooking } from '../../context/BookingContext';
+import { useVoiceSearch } from '../../lib/voiceSearch';
 import { PLACES_DATA, WHY_VISIT_DATA } from '../../data/dh/tourismData';
 import { openExternal } from '../../lib/links';
 import { telHref, useContactSettings } from '../../lib/contacts';
@@ -17,19 +18,21 @@ import { color, elevation, poppins, radii, space, type } from '../../theme';
 /** components/common/SearchBar.jsx — overlaps the hero's bottom edge. */
 export function SearchBar() {
   const { searchQuery, setSearchQuery, showToast } = useBooking();
-  const [isListening, setIsListening] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
 
-  // The web's mic button is a scripted demo (no speech API); same here.
-  const handleVoiceSearch = () => {
-    setIsListening(true);
-    showToast('Listening. Try saying "Jatinga" or "Haflong"');
-    setTimeout(() => {
-      setIsListening(false);
-      setSearchQuery('Jatinga');
-      showToast('Heard "Jatinga"');
+  // Real voice search: the words fill the box, and the finished phrase opens the results.
+  // (This was a scripted demo that always "heard" Jatinga.)
+  const voice = useVoiceSearch({
+    onPartial: (text) => setSearchQuery(text),
+    onFinal: (text) => {
+      setSearchQuery(text);
       router.navigate('/app/places');
-    }, 2000);
+    },
+  });
+  const isListening = voice.listening;
+  const handleVoiceSearch = () => {
+    if (!isListening) showToast('Listening… say a place, like "Haflong"');
+    voice.toggle();
   };
 
   const q = searchQuery.trim().toLowerCase();

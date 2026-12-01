@@ -146,7 +146,7 @@ export const VegModeToggle = forwardRef(function VegModeToggle({ vegMode, onChan
 });
 
 /** Search pill with the rotating `Search "burger"` placeholder. */
-export function SearchPill({ onPress, placeholder, style, staticText }) {
+export function SearchPill({ onPress, onMicPress, placeholder, style, staticText }) {
   const y = useAnimatedValue(0);
   const fade = useAnimatedValue(1);
   useEffect(() => {
@@ -166,9 +166,10 @@ export function SearchPill({ onPress, placeholder, style, staticText }) {
           {placeholder || 'Search'}
         </Animated.Text>
       </View>
-      <View style={styles.searchMic}>
-        <Mic size={18} color={color.textMuted} />
-      </View>
+      {/* The mic opens search already listening; it used to be a picture of a mic. */}
+      <Press scale={0.9} onPress={onMicPress || onPress} hitSlop={8} accessibilityLabel="Search by voice" style={styles.searchMic}>
+        <Mic size={18} color={color.primary} />
+      </Press>
     </Press>
   );
 }
@@ -215,6 +216,7 @@ function FloatingDish({ uri, size, radius, border, rotate, delay = 0, duration =
 export default function HomeHeader({
   location,
   handleSearchFocus,
+  handleVoiceSearch,
   placeholderIndex,
   placeholders,
   vegMode = false,
@@ -289,7 +291,7 @@ export default function HomeHeader({
 
       <View style={styles.hero}>
         <View style={[styles.row, { gap: space.md }]}>
-          <SearchPill onPress={handleSearchFocus} placeholder={placeholders?.[placeholderIndex]} style={{ flex: 1 }} />
+          <SearchPill onPress={handleSearchFocus} onMicPress={handleVoiceSearch} placeholder={placeholders?.[placeholderIndex]} style={{ flex: 1 }} />
           <VegModeToggle ref={vegModeToggleRef} vegMode={vegMode} onChange={handleVegModeChange} />
         </View>
 

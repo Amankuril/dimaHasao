@@ -20,7 +20,7 @@ export default function SearchScreen() {
   const s = useProfessionalSearch();
   const {
     query, setQuery, results, loading, categories, visibleCategories, selectedCategoryId, history, selectedCategorySlug, isTakeawaySearch,
-    handleClear, handleCategoryClick, getMediaUrl, scrollToResultsRef, resultsRef,
+    handleClear, handleCategoryClick, getMediaUrl, scrollToResultsRef, resultsRef, isListening, handleVoiceSearch,
   } = s;
   const scroller = useRef(null);
   const inputRef = useRef(null);
@@ -65,8 +65,8 @@ export default function SearchScreen() {
             </Press>
           ) : null}
           <View style={styles.divider} />
-          <Press scale={0.95} onPress={() => inputRef.current?.focus()} accessibilityLabel="Voice search" style={styles.fieldBtn}>
-            <Mic size={20} color={color.primary} />
+          <Press scale={0.95} onPress={handleVoiceSearch} accessibilityLabel={isListening ? 'Stop listening' : 'Voice search'} accessibilityState={{ busy: !!isListening }} style={[styles.fieldBtn, isListening ? { backgroundColor: color.danger, borderRadius: 999 } : null]}>
+            <Mic size={20} color={isListening ? color.onPrimary : color.primary} />
           </Press>
         </View>
       </View>

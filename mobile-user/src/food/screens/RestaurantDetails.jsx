@@ -388,7 +388,9 @@ export default function RestaurantDetails() {
               <Press
                 scale={0.95}
                 disabled={shouldShowGrayscale}
-                onPress={() => updateItemQuantity(item, 1, null, getDefaultFoodVariant(item))}
+                // A dish with sizes/variants (or add-ons) opens its sheet to choose first;
+                // the default variant used to go straight into the cart.
+                onPress={() => (hasFoodVariants(item) || (Array.isArray(item.addons) && item.addons.length > 0) ? handleItemClick(item) : updateItemQuantity(item, 1, null, getDefaultFoodVariant(item)))}
                 accessibilityLabel={`Add ${item.name}`}
                 style={[styles.add, shouldShowGrayscale ? styles.addDisabled : null]}
               >

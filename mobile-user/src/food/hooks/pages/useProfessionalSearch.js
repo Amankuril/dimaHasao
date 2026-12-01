@@ -11,6 +11,7 @@ import { normalizeImageUrl } from '../../utils/common'
 import { useProfile } from '../../context/ProfileContext'
 import { filterCategoriesForVegMode, filterRestaurantsForVegMode, isVegMenuItem, matchesVegRestaurantFilter } from '../../utils/vegMode'
 import { localStore } from '../../../lib/storage'
+import { useVoiceSearch } from "../../../lib/voiceSearch"
 
 const getMediaUrl = (url) => {
   if (!url || typeof url !== 'string') return null;
@@ -44,10 +45,20 @@ export function useProfessionalSearch() {
   
   const [results, setResults] = useState({ restaurants: [], dishes: [] })
   const [loading, setLoading] = useState(false)
-  // Voice search (Web Speech API) has no native counterpart: the mic focuses the field so the keyboard's own voice typing is used.
-  const isListening = false
-  const startListening = () => {}
-  const stopListening = () => {}
+  // Voice search: what is said fills the search box as it is heard.
+  const voice = useVoiceSearch({ onPartial: (text) => setQuery(text), onFinal: (text) => setQuery(text) })
+  const isListening = voice.listening
+  // Opened from the home screen's mic (?voice=1): start listening straight away.
+  const autoVoiceRef = useRef(false)
+  useEffect(() => {
+    if (autoVoiceRef.current || searchParams.get("voice") !== "1") return
+    autoVoiceRef.current = true
+    const t = setTimeout(() => voice.start(), 300)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const startListening = voice.start
+  const stopListening = voice.stop
   const [categories, setCategories] = useState([])
   const [selectedCategoryId, setSelectedCategoryId] = useState(searchParams.get("cat") || null)
   const [history, setHistory] = useState([])
