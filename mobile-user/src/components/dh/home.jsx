@@ -294,7 +294,14 @@ export function WhyVisitGrid() {
               <IconButton icon={fa('fa-solid fa-xmark')} label="Close" onPress={() => setSelected(null)} variant="soft" size={40} iconSize={16} />
             </View>
             <Text style={[styles.modalDesc, { marginBottom: space.lg }]}>{selected.description}</Text>
-            <Button title="Explore more" onPress={() => setSelected(null)} />
+            {/* It only closed the dialog. */}
+            <Button
+              title="Explore tourist places"
+              onPress={() => {
+                setSelected(null);
+                router.push('/app/places');
+              }}
+            />
           </>
         ) : null}
       </Dialog>

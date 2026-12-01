@@ -85,7 +85,14 @@ export default function TouristPlaceDetail() {
   const handleBookDirect = () => {
     router.push({
       pathname: '/taxi/user/ride/select-location',
-      params: { flow: 'ride', activeInput: 'drop', drop: place.fullAddress || place.location || place.name || '' },
+      params: {
+        flow: 'ride',
+        activeInput: 'drop',
+        drop: place.fullAddress || place.location || place.name || '',
+        ...(Number.isFinite(place.coordinates?.lat) && Number.isFinite(place.coordinates?.lng)
+          ? { dropLat: String(place.coordinates.lat), dropLng: String(place.coordinates.lng) }
+          : {}),
+      },
     });
   };
 

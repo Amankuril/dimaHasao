@@ -2,6 +2,7 @@
 // where the web code touched the DOM. The logic is the web page's own.
 /* eslint-disable react-hooks/exhaustive-deps, no-unused-vars, no-empty */
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useIsFocused } from 'expo-router'
 import { useNavigate, useLocation } from '../../lib/webRouter'
 import { useSettings } from '../context/SettingsContext'
 import { getTaxiUserRoutePrefix } from '../utils/routePrefix'
@@ -179,11 +180,17 @@ export function useIntercityVehicle() {
     [selectedVehicleId, vehicles]
   );
 
+  // This screen stays mounted under the rest of the ride flow, and location/state
+  // are the app's *current* route, not this screen's. Unguarded, a hidden copy
+  // saw the next screen's state, found no trip and redirected to /intercity on
+  // every navigation: after an outstation booking nothing could be tapped (#115).
+  const isFocused = useIsFocused();
   useEffect(() => {
+    if (!isFocused) return;
     if (!fromCity || !toCity) {
       navigate(`${routePrefix}/intercity`, { replace: true });
     }
-  }, [fromCity, navigate, routePrefix, toCity]);
+  }, [isFocused, fromCity, navigate, routePrefix, toCity]);
 
   useEffect(() => {
     if (!selectedVehicle) return;

@@ -201,7 +201,7 @@ export default function SelectLocation() {
   const searchParams = useLocalSearchParams();
   const paramState = useMemo(() => {
     const picked = {};
-    ['flow', 'activeInput', 'drop', 'pickup'].forEach((key) => {
+    ['flow', 'activeInput', 'drop', 'pickup', 'dropLat', 'dropLng'].forEach((key) => {
       const value = Array.isArray(searchParams[key]) ? searchParams[key][0] : searchParams[key];
       if (typeof value === 'string' && value) picked[key] = value;
     });
@@ -217,7 +217,13 @@ export default function SelectLocation() {
   const [pickup, setPickup] = useState(() => routeState.pickup || savedPickupLabel || DEFAULT_PLACE.title);
   const [drop, setDrop] = useState(() => routeState.drop || '');
   const [pickupCoords, setPickupCoords] = useState(() => routeState.pickupCoords || savedPickupCoords || getCoords(routeState.pickup || savedPickupLabel || DEFAULT_PLACE.title));
-  const [dropCoords, setDropCoords] = useState(() => routeState.dropCoords || null);
+  // A tourist place passes its pin as dropLat/dropLng (URL params are strings).
+  const [dropCoords, setDropCoords] = useState(() => {
+    if (routeState.dropCoords) return routeState.dropCoords;
+    const lat = Number(routeState.dropLat);
+    const lng = Number(routeState.dropLng);
+    return routeState.dropLat && routeState.dropLng && Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
+  });
   const [stops, setStops] = useState(() => routeState.stops || []);
   const [activeInput, setActiveInput] = useState(routeActiveInput); // 'pickup' | 'drop' | stopIdx
   const [showMapPicker, setShowMapPicker] = useState(Boolean(routeState.openMapPicker));

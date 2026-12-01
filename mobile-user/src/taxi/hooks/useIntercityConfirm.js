@@ -2,6 +2,7 @@
 // where the web code touched the DOM. The logic is the web page's own.
 /* eslint-disable react-hooks/exhaustive-deps, no-unused-vars, no-empty */
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useIsFocused } from 'expo-router'
 import { useLocation, useNavigate } from '../../lib/webRouter'
 import api from '../api/client'
 import { getTaxiUserRoutePrefix } from '../utils/routePrefix'
@@ -20,10 +21,16 @@ export function useIntercityConfirm() {
   const [status, setStatus] = useState('saving');
   const [error, setError] = useState('');
   const requestStartedRef = useRef(false);
+  // This screen stays mounted under the rest of the ride flow, and location/state
+  // are the app's *current* route, not this screen's. Unguarded, a hidden copy
+  // saw the next screen's state, found no trip and redirected to /intercity on
+  // every navigation: after an outstation booking nothing could be tapped (#115).
+  const isFocused = useIsFocused();
   const isScheduled = state.rideMode === 'schedule' && Boolean(state.scheduledAt);
   const isBiddingRide = String(state.bookingMode || '').trim().toLowerCase() === 'bidding';
 
   useEffect(() => {
+    if (!isFocused) return;
     if (!state.pickup || !state.drop || !state.vehicle) {
       navigate(`${routePrefix}/intercity`, { replace: true });
       return;
@@ -107,7 +114,7 @@ export function useIntercityConfirm() {
         setError(requestError?.message || 'Could not schedule this intercity ride.');
       }
     })();
-  }, [isScheduled, navigate, routePrefix, state]);
+  }, [isFocused, isScheduled, navigate, routePrefix, state]);
 
   const formattedSchedule = useMemo(() => {
     if (!state.scheduledAt) {

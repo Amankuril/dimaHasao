@@ -171,10 +171,20 @@ export function TransportSelector({ place }) {
   // wrong for anyone not at the station.
   const fromLabel = 'Your location';
 
+  // Straight into the ride flow with this place as the drop (it opened the bare
+  // taxi home, so the visitor had to search for the place again).
   const handleSelect = (transportId) => {
     setSelectedTransportId(transportId);
     setSelectedPlaceId(place.id);
-    router.navigate('/taxi/user');
+    router.push({
+      pathname: '/taxi/user/ride/select-location',
+      params: {
+        flow: 'ride',
+        activeInput: 'drop',
+        drop: place.fullAddress || place.location || place.name || '',
+        ...(hasDest ? { dropLat: String(dest.lat), dropLng: String(dest.lng) } : {}),
+      },
+    });
   };
 
   return (

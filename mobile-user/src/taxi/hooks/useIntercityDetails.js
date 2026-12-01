@@ -2,6 +2,7 @@
 // where the web code touched the DOM. The logic is the web page's own.
 /* eslint-disable react-hooks/exhaustive-deps, no-unused-vars, no-empty */
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useIsFocused } from 'expo-router'
 import { useNavigate, useLocation } from '../../lib/webRouter'
 import { HAS_VALID_GOOGLE_MAPS_KEY, DISTRICT_CENTER, useAppGoogleMapsLoader } from '../utils/googleMaps'
 import api from '../api/client'
@@ -101,11 +102,17 @@ export function useIntercityDetails() {
     [fromCity, pickupCoords, state.pickupCoords]
   );
 
+  // This screen stays mounted under the rest of the ride flow, and location/state
+  // are the app's *current* route, not this screen's. Unguarded, a hidden copy
+  // saw the next screen's state, found no trip and redirected to /intercity on
+  // every navigation: after an outstation booking nothing could be tapped (#115).
+  const isFocused = useIsFocused();
   useEffect(() => {
+    if (!isFocused) return;
     if (!fromCity || !vehicle) {
       navigate(`${routePrefix}/intercity`, { replace: true });
     }
-  }, [fromCity, navigate, routePrefix, vehicle]);
+  }, [isFocused, fromCity, navigate, routePrefix, vehicle]);
 
   useEffect(() => {
     if (!isLoaded || !window.google?.maps?.places?.AutocompleteService) {
