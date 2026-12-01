@@ -83,7 +83,7 @@ export const StepIndicator = ({ steps, current }) => (
         const Icon = s.icon;
         return (
           <React.Fragment key={s.key}>
-            <Div className="items-center gap-1.5 shrink-0" style={{ width: 72 }}>
+            <Div className="items-center gap-1.5" style={{ flex: 1, minWidth: 0, maxWidth: 80 }}>
               <Div
                 className={`w-9 h-9 rounded-full items-center justify-center border-2 ${done ? 'bg-blue-600 border-blue-600' : active ? 'border-blue-600 bg-white' : 'border-slate-200 bg-white'}`}
               >
@@ -102,7 +102,7 @@ export const StepIndicator = ({ steps, current }) => (
                 {s.label}
               </Span>
             </Div>
-            {i < steps.length - 1 && <Div className={`flex-1 h-0.5 rounded mt-4 ${i < current ? 'bg-blue-600' : 'bg-slate-200'}`} />}
+            {i < steps.length - 1 && <Div className={`h-0.5 rounded mt-4 ${i < current ? 'bg-blue-600' : 'bg-slate-200'}`} style={{ flex: 0.4, minWidth: 6 }} />}
           </React.Fragment>
         );
       })}

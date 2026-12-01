@@ -449,13 +449,15 @@ const Festivals = () => {
               <ChevronLeft size={16} /> Back
             </button>
           )}
+          {/* Keyed: without keys React reused one <button> and flipped it to type="submit" during
+            the click on the last Next, so that click also submitted and step 4 never showed. */}
           {!isLastStep ? (
-            <button type="button" onClick={goNext}
+            <button key="next" type="button" onClick={(e) => { e.preventDefault(); goNext(); }}
               className="flex items-center gap-1.5 px-6 py-3 bg-[#0a4d2b] text-white rounded-xl font-medium text-sm hover:bg-[#06381e]">
               Next <ChevronRight size={16} />
             </button>
           ) : (
-            <button type="submit" disabled={saving}
+            <button key="submit" type="submit" disabled={saving}
               className="flex items-center gap-2 px-6 py-3 bg-[#0a4d2b] text-white rounded-xl font-medium text-sm hover:bg-[#06381e] disabled:opacity-60">
               {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
               {editing._id ? 'Save changes' : 'Add festival'}

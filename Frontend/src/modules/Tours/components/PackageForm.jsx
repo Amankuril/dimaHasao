@@ -41,6 +41,7 @@ export const toLines = (value) => String(value || '').split('\n').map((s) => s.t
 const BLANK = {
   title: '',
   subtitle: '',
+  contactPhone: '',
   description: '',
   category: 'sightseeing',
   difficulty: 'Easy',
@@ -160,6 +161,7 @@ const PackageForm = ({ initial, onSubmit, saving = false, submitLabel = 'Save pa
     onSubmit({
       title: String(form.title).trim(),
       subtitle: String(form.subtitle).trim(),
+      contactPhone: String(form.contactPhone || '').trim(),
       description: String(form.description).trim(),
       category: form.category,
       difficulty: form.difficulty,
@@ -220,6 +222,8 @@ const PackageForm = ({ initial, onSubmit, saving = false, submitLabel = 'Save pa
 
           <div><label className={label}>Subtitle</label>
             <input value={form.subtitle} onChange={set('subtitle')} placeholder="Misty hilltops, sunset viewpoints & sacred temples" className={field} /></div>
+          <div><label className={label}>Contact phone</label>
+            <input type="tel" value={form.contactPhone} onChange={set('contactPhone')} placeholder="Number travellers call about this tour" className={field} /></div>
 
           <div><label className={label}>Description</label>
             <textarea value={form.description} onChange={set('description')} rows={3} className={field} /></div>
@@ -395,13 +399,15 @@ const PackageForm = ({ initial, onSubmit, saving = false, submitLabel = 'Save pa
             <ChevronLeft size={16} /> Back
           </button>
         )}
-        {!isLastStep ? (
-          <button type="button" onClick={goNext}
+        {/* Keyed: without keys React reused one <button> and flipped it to type="submit" during
+            the click on the last Next, so that click also submitted and step 4 never showed. */}
+          {!isLastStep ? (
+          <button key="next" type="button" onClick={(e) => { e.preventDefault(); goNext(); }}
             className="flex items-center gap-1.5 px-6 py-3 bg-[#0a4d2b] text-white rounded-xl font-bold text-sm hover:bg-[#06381e]">
             Next <ChevronRight size={16} />
           </button>
         ) : (
-          <button type="submit" disabled={saving}
+          <button key="submit" type="submit" disabled={saving}
             className="flex items-center gap-2 px-6 py-3 bg-[#0a4d2b] text-white rounded-xl font-bold text-sm hover:bg-[#06381e] disabled:opacity-60">
             {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
             {submitLabel}

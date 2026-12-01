@@ -546,12 +546,12 @@ const Festivals = () => {
               </Button>
             )}
             {!isLastStep ? (
-              <Button type="button" onClick={goNext} className={BTN_PRIMARY}>
+              <Button key="next" type="button" onClick={goNext} className={BTN_PRIMARY}>
                 <Span className={BTN_TEXT_PRIMARY}>Next</Span>
                 <UiIcon as={ChevronRight} size={16} className="text-white" />
               </Button>
             ) : (
-              <Button type="submit" disabled={saving} className={BTN_PRIMARY}>
+              <Button key="submit" type="submit" disabled={saving} className={BTN_PRIMARY}>
                 {saving ? <UiIcon as={Loader2} size={16} className="text-white" /> : <UiIcon as={Save} size={16} className="text-white" />}
                 <Span className={BTN_TEXT_PRIMARY}>{editing._id ? 'Save changes' : 'Add festival'}</Span>
               </Button>
