@@ -420,6 +420,13 @@ export const upsertFirebaseDeviceToken = async ({ ownerType, ownerId, token, pla
     const updateValue = isTokenListField(doc, field) ? tokens : (tokens[tokens.length - 1] || '');
 
     await model.updateOne({ _id: normalizedOwnerId }, { $set: { [field]: updateValue } });
+    // A device belongs to the account signed in on it now: drop its token from
+    // any other account of this type, or their notifications ring this phone.
+    if (isTokenListField(doc, field)) {
+        await model
+            .updateMany({ _id: { $ne: normalizedOwnerId }, [field]: normalizedToken }, { $pull: { [field]: normalizedToken } })
+            .catch((err) => logger.warn(`[FCM Service] could not detach token from other ${normalizeOwnerType(ownerType)} accounts: ${err.message}`));
+    }
     logger.info(
         `[FCM Service] upsert success ownerType=${normalizeOwnerType(ownerType)} ownerId=${ownerId} platform=${normalizedPlatform} field=${field} newCount=${tokens.length} tokenPresent=${tokens.includes(normalizedToken)}`
     );

@@ -1207,6 +1207,18 @@ export const saveDriverFcmToken = async (req, res) => {
 
   await entity.save();
 
+  // One phone, one account. A test phone signed in as a Bike driver and then
+  // as a Bike Lite driver kept its token on both, so every Bike request rang
+  // the Bike Lite login too (the request popup is socket-only and was right).
+  // (The token fields are single strings.)
+  if (saved.token) {
+    const others = { _id: { $ne: entity._id } };
+    await Promise.all([
+      entity.constructor.updateMany({ ...others, fcmTokenMobile: saved.token }, { $set: { fcmTokenMobile: '' } }),
+      entity.constructor.updateMany({ ...others, fcmTokenWeb: saved.token }, { $set: { fcmTokenWeb: '' } }),
+    ]).catch((err) => console.warn('[driver push] could not detach token from other accounts:', err?.message || err));
+  }
+
   res.json({
     success: true,
     data: {
