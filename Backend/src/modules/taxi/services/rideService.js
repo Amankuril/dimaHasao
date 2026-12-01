@@ -688,6 +688,16 @@ const buildDriverVehicleAcceptFilter = async (ride) => {
   return { vehicleTypeId: { $in: vehicleTypeIds } };
 };
 
+const normalizePassenger = (value) => {
+  const name = String(value?.name || '').trim().slice(0, 80);
+  const phone = String(value?.phone || '').replace(/\D/g, '').slice(-10);
+  if (!name && !phone) return undefined;
+  if (phone && phone.length !== 10) {
+    throw new ApiError(400, 'Passenger phone number must be 10 digits');
+  }
+  return { name, phone };
+};
+
 export const createRideRecord = async ({
   userId,
   pickupCoords,
@@ -710,6 +720,7 @@ export const createRideRecord = async ({
   transport_type,
   scheduledAt,
   bookingMode,
+  passenger,
 }) => {
   const user = await User.findById(userId);
 
@@ -823,6 +834,7 @@ export const createRideRecord = async ({
       serviceType: normalizedServiceType,
       pickupLocation: toPoint(pickupCoords, 'pickup'),
       pickupAddress: normalizeAddress(pickupAddress),
+      passenger: normalizePassenger(passenger),
       dropLocation: toPoint(dropCoords, 'drop'),
       dropAddress: normalizeAddress(dropAddress),
       fare: safeFare,
@@ -865,6 +877,7 @@ export const createRideRecord = async ({
             serviceType: normalizedServiceType,
             pickupLocation: toPoint(pickupCoords, 'pickup'),
             pickupAddress: normalizeAddress(pickupAddress),
+            passenger: normalizePassenger(passenger),
             dropLocation: toPoint(dropCoords, 'drop'),
             dropAddress: normalizeAddress(dropAddress),
             fare: safeFare,
@@ -996,6 +1009,7 @@ export const serializeRideRealtime = (ride, { viewerRole = null } = {}) => ({
   vehicleIconUrl: ride.vehicleIconUrl || '',
   pickupLocation: ride.pickupLocation,
   pickupAddress: ride.pickupAddress || '',
+  passenger: ride.passenger?.name || ride.passenger?.phone ? { name: ride.passenger.name || '', phone: ride.passenger.phone || '' } : null,
   dropLocation: ride.dropLocation,
   dropAddress: ride.dropAddress || '',
   scheduledAt: ride.scheduledAt || null,
@@ -1181,6 +1195,7 @@ export const listRideHistoryForIdentity = async ({ role, entityId, limit = 50, p
     vehicleIconUrl: String(ride.vehicleIconUrl || '').startsWith('data:') ? '' : (ride.vehicleIconUrl || ''),
     pickupLocation: ride.pickupLocation,
     pickupAddress: ride.pickupAddress || '',
+    passenger: ride.passenger?.name || ride.passenger?.phone ? { name: ride.passenger.name || '', phone: ride.passenger.phone || '' } : null,
     dropLocation: ride.dropLocation,
     dropAddress: ride.dropAddress || '',
     scheduledAt: ride.scheduledAt || null,

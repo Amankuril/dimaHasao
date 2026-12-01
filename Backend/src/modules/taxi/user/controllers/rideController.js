@@ -305,7 +305,7 @@ export const estimateRideFare = async (req, res) => {
 };
 
 export const createRide = async (req, res) => {
-  const { pickup, drop, pickupAddress, dropAddress, fare, estimatedDistanceMeters, estimatedDurationMinutes, vehicleTypeId, vehicleTypeIds, vehicleIconType, vehicleIconUrl, paymentMethod, serviceType, intercity, promo_code, zone_id, service_location_id, transport_type, scheduledAt } =
+  const { pickup, drop, pickupAddress, dropAddress, fare, estimatedDistanceMeters, estimatedDurationMinutes, vehicleTypeId, vehicleTypeIds, vehicleIconType, vehicleIconUrl, paymentMethod, serviceType, intercity, promo_code, zone_id, service_location_id, transport_type, scheduledAt, passenger } =
     req.body;
 
   if (!pickup || !drop) {
@@ -338,6 +338,7 @@ export const createRide = async (req, res) => {
     service_location_id,
     transport_type,
     scheduledAt,
+    passenger,
   });
 
   await startDispatchFlow(ride);

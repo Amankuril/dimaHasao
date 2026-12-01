@@ -723,6 +723,7 @@ const emitRideRequestToDrivers = async ({
       },
       pickupLocation: ride.pickupLocation,
       pickupAddress: ride.pickupAddress || '',
+      passenger: ride.passenger?.name || ride.passenger?.phone ? { name: ride.passenger.name || '', phone: ride.passenger.phone || '' } : null,
       dropLocation: ride.dropLocation,
       dropAddress: ride.dropAddress || '',
       scheduledAt: ride.scheduledAt || null,

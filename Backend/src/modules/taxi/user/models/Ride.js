@@ -156,6 +156,12 @@ const rideSchema = new mongoose.Schema(
       default: '',
       trim: true,
     },
+    // Set when the rider books for someone else ("Myself" switched to another
+    // person). The driver calls and greets this person, not the account holder.
+    passenger: {
+      name: { type: String, default: '', trim: true, maxlength: 80 },
+      phone: { type: String, default: '', trim: true, maxlength: 15 },
+    },
     dropLocation: {
       type: {
         type: String,

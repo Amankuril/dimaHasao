@@ -58,6 +58,7 @@ import { signAccessToken } from '../../services/tokenService.js';
 import { ADMIN_LEVELS, ADMIN_MODULES, MODULE_SUPERADMIN_LEVELS } from '../../../../core/admin/adminHierarchy.constants.js';
 import { resolveAdminLevel } from '../../../../core/admin/adminHierarchy.service.js';
 import { ADMIN_FEATURES, FEATURE_ACTIONS, featureKey } from '../../../../core/admin/adminFeatures.js';
+import { sendPushNotificationToEntities } from '../../services/pushNotificationService.js';
 import {
   ADMIN_PERMISSIONS,
   SUPERADMIN_PERMISSION,
@@ -3271,8 +3272,23 @@ export const updateDriver = async (id, payload, currentAdmin = null) => {
     update.isOnline = false;
   }
 
+  const before = update.approve === true || update.status === 'approved'
+    ? await Driver.findById(id).select('approve status').lean()
+    : null;
   const driver = await Driver.findByIdAndUpdate(id, update, { returnDocument: 'after' });
   if (!driver) throw new ApiError(404, 'Driver not found');
+
+  // Approval was silent: the driver only found out by reopening the app.
+  const wasApproved = before && (before.approve === true && String(before.status || '').toLowerCase() === 'approved');
+  const isApproved = driver.approve === true && String(driver.status || 'approved').toLowerCase() === 'approved';
+  if (before && !wasApproved && isApproved) {
+    sendPushNotificationToEntities({
+      driverIds: [String(driver._id)],
+      title: 'You are approved!',
+      body: 'Your driver account is approved. Open the app and go online to start taking rides.',
+      data: { type: 'driver_approved', link: '/taxi/driver/home' },
+    }).catch(() => {});
+  }
   return serializeDriver(driver);
 };
 
@@ -3723,6 +3739,7 @@ const toAdminRideRow = (ride) => {
     riderRatingOfDriver: ride.feedback?.rating ? Number(ride.feedback.rating) : null,
     driverRatingOfRider: ride.driverFeedback?.rating ? Number(ride.driverFeedback.rating) : null,
     pickupAddress: ride.pickupAddress || '',
+    passenger: ride.passenger?.name || ride.passenger?.phone ? { name: ride.passenger.name || '', phone: ride.passenger.phone || '' } : null,
     dropAddress: ride.dropAddress || '',
     pickupLabel: formatRidePointLabel(ride.pickupLocation, 'Pickup'),
     dropLabel: formatRidePointLabel(ride.dropLocation, 'Drop'),

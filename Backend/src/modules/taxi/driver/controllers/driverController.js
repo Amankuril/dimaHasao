@@ -785,6 +785,7 @@ const serializeDriverScheduledRide = (ride = {}, currentDriverId = "") => ({
   paymentMethod: ride.paymentMethod || "cash",
   pickupLocation: ride.pickupLocation || null,
   pickupAddress: ride.pickupAddress || "",
+  passenger: ride.passenger?.name || ride.passenger?.phone ? { name: ride.passenger.name || '', phone: ride.passenger.phone || '' } : null,
   dropLocation: ride.dropLocation || null,
   dropAddress: ride.dropAddress || "",
   scheduledAt: ride.scheduledAt || null,
