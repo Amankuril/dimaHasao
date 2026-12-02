@@ -802,6 +802,20 @@ const buildCancellationRecord = (ride, { cancelledBy, reason = '', comment = '',
 
 const closeRideAsUnmatched = async (rideId) => {
   const dispatchState = getDispatchState(rideId);
+
+  // A scheduled ride nobody took on its first offer waits for the final round
+  // before pickup instead of being cancelled days early. Stopping the flow
+  // (the caller does) lets the recovery sweep re-arm it for that round.
+  const scheduled = await Ride.findOne({ _id: rideId, status: RIDE_STATUS.SEARCHING, scheduledAt: { $ne: null } })
+    .select('scheduledAt')
+    .lean();
+  if (scheduled && Date.now() < finalRoundAt(scheduled.scheduledAt)) {
+    await persistDispatchTrackingProgress({ rideId, reset: true }).catch(() => null);
+    for (const driverId of dispatchState.notifiedDriverIds) {
+      emitToDriver(driverId, 'rideRequestClosed', { rideId: String(rideId), reason: 'deferred' });
+    }
+    return 'deferred';
+  }
   const ride = await Ride.findOneAndUpdate(
     { _id: rideId, status: RIDE_STATUS.SEARCHING },
     {
@@ -1289,6 +1303,19 @@ const dispatchAttempt = async (rideId, attemptIndex = 0) => {
 
 const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
 
+/*
+ * Scheduled rides (outstation and "ride later").
+ *
+ * They were first offered to drivers at the exact pickup time, so nobody heard
+ * about a trip booked for tomorrow until it was due, and if no one was online
+ * at that minute it was cancelled (#120). Now a scheduled ride is offered as
+ * soon as it is booked; if nobody takes it, it waits (not cancelled) and is
+ * offered again SCHEDULED_FINAL_LEAD_MS before pickup, when it can finally
+ * close as unmatched.
+ */
+const SCHEDULED_FINAL_LEAD_MS = 45 * 60 * 1000;
+const finalRoundAt = (scheduledAt) => new Date(scheduledAt).getTime() - SCHEDULED_FINAL_LEAD_MS;
+
 export const startDispatchFlow = async (ride, { forceRestart = false } = {}) => {
   if (!ride?._id) {
     return;
@@ -1306,7 +1333,23 @@ export const startDispatchFlow = async (ride, { forceRestart = false } = {}) => 
   }
 
   const scheduledAt = ride?.scheduledAt ? new Date(ride.scheduledAt) : null;
-  const delayMs = scheduledAt ? scheduledAt.getTime() - Date.now() : 0;
+  if (scheduledAt && Number.isFinite(scheduledAt.getTime()) && Date.now() < finalRoundAt(scheduledAt)) {
+    // First offer: as soon as the ride exists, once (the marker survives restarts and the recovery sweep).
+    const marked = await Ride.findOneAndUpdate(
+      { _id: ride._id, status: RIDE_STATUS.SEARCHING, 'dispatchTracking.advanceOfferedAt': null },
+      { $set: { 'dispatchTracking.advanceOfferedAt': new Date() } },
+      { returnDocument: 'after' },
+    ).select('_id').lean();
+    if (marked) {
+      try {
+        await dispatchAttempt(ride._id, 0);
+      } catch (error) {
+        console.error('Advance dispatch of scheduled ride failed', error);
+      }
+      return;
+    }
+  }
+  const delayMs = scheduledAt ? finalRoundAt(scheduledAt) - Date.now() : 0;
   if (scheduledAt && Number.isFinite(delayMs) && delayMs > 0) {
     const rideId = String(ride._id);
     /*

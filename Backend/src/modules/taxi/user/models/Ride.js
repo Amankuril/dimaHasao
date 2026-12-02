@@ -53,6 +53,11 @@ const rideSchema = new mongoose.Schema(
       default: [],
     },
     dispatchTracking: {
+      // When a scheduled ride was first offered to drivers (at booking time).
+      advanceOfferedAt: {
+        type: Date,
+        default: null,
+      },
       notifiedDriverIds: {
         type: [String],
         default: [],
