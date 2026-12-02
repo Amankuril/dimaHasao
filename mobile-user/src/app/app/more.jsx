@@ -1,6 +1,7 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Image from '../../components/Img';
 import { router } from 'expo-router';
+import Constants from 'expo-constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Fa from '../../components/Fa';
 import { Press } from '../../components/ui';
@@ -153,7 +154,7 @@ export default function MoreScreen() {
           ) : (
             <Button title="Sign in / Register" icon={fa('fa-solid fa-right-to-bracket')} onPress={() => router.replace('/app/login')} />
           )}
-          <Text style={styles.version}>Dima Hasao Tourism Official Web App • v2.0</Text>
+          <Text style={styles.version}>Dima Hasao Tourism • v{Constants.expoConfig?.version || '1.0'}</Text>
         </View>
       </ScrollView>
     </View>

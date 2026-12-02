@@ -79,9 +79,9 @@ export const MODULE_SECTIONS = [
       { label: 'Ride notifications', sub: 'Offers and ride alerts', icon: 'fa-solid fa-bell', path: '/taxi/user/profile/notifications' },
       { label: 'Security & SOS', sub: 'Emergency contacts', icon: 'fa-solid fa-shield-halved', path: '/taxi/user/safety/sos' },
       { label: 'Ride support tickets', sub: 'Track your complaints', icon: 'fa-solid fa-headset', path: '/taxi/user/support/tickets' },
-      { label: 'Terms & conditions', sub: 'Service terms', icon: 'fa-solid fa-file-lines', path: '/taxi/terms' },
-      { label: 'Privacy policy', sub: 'How your data is handled', icon: 'fa-solid fa-lock', path: '/taxi/privacy' },
-      { label: 'Refund policy', sub: 'Refunds and cancellations', icon: 'fa-solid fa-rotate-left', path: '/taxi/refund' },
+      { label: 'Terms & conditions', sub: 'Service terms', icon: 'fa-solid fa-file-lines', path: '/legal/terms?module=taxi' },
+      { label: 'Privacy policy', sub: 'How your data is handled', icon: 'fa-solid fa-lock', path: '/legal/privacy?module=taxi' },
+      { label: 'Refund policy', sub: 'Refunds and cancellations', icon: 'fa-solid fa-rotate-left', path: '/legal/refund?module=taxi' },
     ],
   },
   {

@@ -11,7 +11,7 @@ import { color, elevation, radii, space, type } from '../../theme';
 import { useRideTracking } from '../hooks/useRideTracking';
 import { MAP_STYLE } from '../components/live/mapStyle';
 import { CircleLocationMarker, toSrc } from '../components/live/parts';
-import { fallbackCar } from '../components/home/homeShared';
+import { defaultVehiclePhoto, fallbackCar } from '../components/home/homeShared';
 
 /** Pickup = brand green, drop = red, everywhere in the ride flow. */
 const PICKUP = color.primary;
@@ -225,7 +225,7 @@ export default function RideTracking() {
               {hasVehiclePhoto ? (
                 <Image source={toSrc(vehicleImage)} onError={() => setVehicleImageBroken(true)} style={{ width: '100%', height: '100%' }} resizeMode="contain" accessibilityLabel={vehicleLabel} />
               ) : (
-                <Icon src={vehicleIcon} style={{ width: 28, height: 28 }} />
+                <Image source={defaultVehiclePhoto(vehicleLabel, driver?.vehicleIconType, driver?.vehicleType)} style={{ width: '100%', height: '100%' }} resizeMode="contain" accessibilityLabel={vehicleLabel} />
               )}
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>

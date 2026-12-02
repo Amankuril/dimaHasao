@@ -8,7 +8,7 @@ import { color, elevation, radii, space, type } from '../../theme';
 import { useRideComplete } from '../hooks/useRideComplete';
 import { clearCurrentRide } from '../services/currentRideService';
 import { toSrc } from '../components/live/parts';
-import { fallbackCar } from '../components/home/homeShared';
+import { defaultVehiclePhoto, fallbackCar } from '../components/home/homeShared';
 
 /** Pickup = brand green, drop = red, everywhere in the ride flow. */
 const PICKUP = color.primary;
@@ -101,7 +101,12 @@ export default function RideComplete() {
                 </View>
               </View>
               <View style={styles.vehiclePhoto}>
-                <Photo src={vehicleVisual} style={{ width: '100%', height: '100%' }} resizeMode={hasVehiclePhoto ? 'contain' : 'cover'} onError={() => setVehicleImageBroken(true)} />
+                {hasVehiclePhoto ? (
+                  <Photo src={vehicleVisual} style={{ width: '100%', height: '100%' }} resizeMode="contain" onError={() => setVehicleImageBroken(true)} />
+                ) : (
+                  // No uploaded photo: a default vehicle picture, not the white map marker.
+                  <Image source={defaultVehiclePhoto(vehicleLabel, driver?.vehicleIconType, driver?.vehicleType)} style={{ width: '100%', height: '100%' }} resizeMode="contain" accessibilityLabel={vehicleLabel} />
+                )}
               </View>
             </View>
 

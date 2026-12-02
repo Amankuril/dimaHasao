@@ -11,6 +11,15 @@ export const parcelFallback = require('../../../../assets/taxi/user-app/parcel.w
 export const truckFallback = require('../../../../assets/taxi/user-app/truck.webp');
 export const busFallback = require('../../../../assets/taxi/user-app/fallback-car.webp'); // bus.png is damaged in the web repo
 export const fallbackCar = require('../../../../assets/taxi/user-app/fallback-car.webp');
+
+/** A vehicle photo for a driver who uploaded none (the map's white top-down marker was shown instead). */
+export const defaultVehiclePhoto = (...hints) => {
+  const h = hints.map((x) => String(x || '').toLowerCase()).join(' ');
+  if (/parcel|delivery/.test(h)) return parcelFallback;
+  if (/bike|scooter|moto/.test(h)) return bikeFallback;
+  if (/auto|rickshaw/.test(h)) return taxiFallback;
+  return fallbackCar;
+};
 export const yellowTaxiImg = require('../../../../assets/taxi/user-app/yellow-taxi.webp');
 export const seamlessHighwayBg = require('../../../../assets/taxi/user-app/yellow-taxi.webp'); // seamless_highway_bg.png is damaged in the web repo
 export const airplaneIcon = require('../../../../assets/taxi/3d images/AutoCab/airoplan.webp');

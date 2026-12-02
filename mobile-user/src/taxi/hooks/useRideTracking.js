@@ -436,7 +436,9 @@ export function useRideTracking() {
   const routeSupport = `${routePrefix}/support`;
   const routeSos = `${routePrefix}/safety/sos`;
 
-  const rideId = state.rideId || '';
+  // Route state from some screens carries no rideId; fall back to the URL and the stored current ride
+  // so Cancel (and the rest) always know which ride this is.
+  const rideId = state.rideId || paramRideId || storedRide?.rideId || '';
   const scheduledAt = rideRealtime?.scheduledAt || state.scheduledAt || null;
   const scheduledTimestamp = scheduledAt ? new Date(scheduledAt).getTime() : NaN;
   const isScheduledRide = Number.isFinite(scheduledTimestamp);
@@ -569,21 +571,25 @@ export function useRideTracking() {
   }, [rideId, tripStatus, activeDestination.lat, activeDestination.lng]);
 
   const handleCancelRide = async () => {
+    if (!rideId) {
+      setShowCancelConfirm(false);
+      Alert.alert('Cannot cancel', 'This ride could not be found. Pull down to refresh, or cancel it from My rides.');
+      return;
+    }
     try {
-      if (rideId) {
-        await api.patch(`/rides/${rideId}/cancel`);
-      }
+      await api.patch(`/rides/${rideId}/cancel`);
     } catch (error) {
-      // A trip already under way can no longer be cancelled (the server
-      // refuses with 409). Keep tracking it instead of dropping the rider
-      // onto the home screen while the trip carries on.
-      if (Number(error?.status) === 409 && /started/i.test(String(error?.message || ''))) {
-        const message = error.message;
+      const status = Number(error?.status);
+      const message = String(error?.message || '');
+      // The ride is already over (cancelled, completed, gone): leaving tracking is right.
+      const alreadyOver = status === 404 || /already|completed|cancelled|not found/i.test(message);
+      if (!alreadyOver) {
+        // Any other failure (a started trip, the network) used to be swallowed and the rider was
+        // sent home while the ride carried on. Stay on tracking and say why.
         setShowCancelConfirm(false);
-        Alert.alert('Cannot cancel', message);
+        Alert.alert('Cannot cancel', message && !/network/i.test(message) ? message : 'Could not reach the server. Check your connection and try again.');
         return;
       }
-      // If the ride has already ended, we still clear the local state below.
     }
     clearCurrentRide();
     navigate('/taxi/user');

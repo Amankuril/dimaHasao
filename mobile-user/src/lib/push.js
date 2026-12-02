@@ -25,11 +25,21 @@ Notifications.setNotificationHandler({
 
 let inFlight = null;
 
+// When the token was last confirmed with the server (its own key: AuthContext sends TOKEN_KEY's value on logout).
+const SAVED_AT_KEY = 'fcm_registered_token_user_at';
+const RESAVE_AFTER_MS = 24 * 60 * 60 * 1000;
+
 async function saveToken(token) {
   const value = String(token || '').trim();
-  if (value.length < 20 || localStore.getItem(TOKEN_KEY) === value) return;
+  if (value.length < 20) return;
+  // The server can drop a token on its own (a logout anywhere pulls it from every account; a failed
+  // send prunes it), and this cache then stopped the app from ever saving it again, so broadcasts
+  // and order updates never reached the phone. Re-confirm once a day; the server side is idempotent.
+  const savedAt = Number(localStore.getItem(SAVED_AT_KEY) || 0);
+  if (localStore.getItem(TOKEN_KEY) === value && Date.now() - savedAt < RESAVE_AFTER_MS) return;
   await authAPI.saveLoginFcmToken(value, 'mobile');
   localStore.setItem(TOKEN_KEY, value);
+  localStore.setItem(SAVED_AT_KEY, String(Date.now()));
 }
 
 /** Asks for the notification permission (first signed-in launch) and saves the device token. Never throws. */
@@ -75,7 +85,10 @@ export function usePushNotifications(isSignedIn) {
     // notification arrived or the app came back, so they stayed stale (#124).
     const receivedSub = Notifications.addNotificationReceivedListener(() => dispatchNotificationInboxRefresh());
     const appStateSub = AppState.addEventListener('change', (next) => {
-      if (next === 'active') dispatchNotificationInboxRefresh();
+      if (next === 'active') {
+        dispatchNotificationInboxRefresh();
+        registerForPush(); // re-confirms the token at most once a day (see saveToken)
+      }
     });
     return () => {
       tokenSub.remove();

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Briefcase, Home, MapPin, Pencil, Trash2, X } from 'lucide-react-native';
@@ -151,7 +151,7 @@ export default function AddressSettings() {
       </ScrollView>
 
       <BottomSheet visible={Boolean(modal && draft)} onClose={closeModal} backdrop={color.overlay}>
-        <KeyboardAvoidingView behavior="padding">
+        <View>
           <View style={[st.sheet, { maxHeight: winH * 0.9 }]}>
             <View style={st.sheetHead}>
               <View style={st.grow}>
@@ -183,7 +183,7 @@ export default function AddressSettings() {
               </ScrollView>
             ) : null}
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </BottomSheet>
 
       <Dialog visible={Boolean(confirmDelete)} onClose={() => setConfirmDelete(null)} backdrop={color.overlay} panelStyle={st.dialog}>

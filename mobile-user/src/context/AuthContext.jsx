@@ -67,7 +67,7 @@ export function AuthProvider({ children }) {
     clearMeCache();
     await Promise.all([KEY_ACCESS, KEY_REFRESH, KEY_TAXI].map((k) => secure.deleteItemAsync(k))).catch(() => {});
     // clearAuthData(): every key the web removes for the user module.
-    ['user_authenticated', 'user_user', 'userInfo', 'role', 'chatRole', 'fcm_registered_token_user'].forEach((k) =>
+    ['user_authenticated', 'user_user', 'userInfo', 'role', 'chatRole', 'fcm_registered_token_user', 'fcm_registered_token_user_at'].forEach((k) =>
       localStore.removeItem(k),
     );
     // The account's own data cached by the food module. Left behind, the next

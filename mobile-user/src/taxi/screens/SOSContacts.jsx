@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AlertTriangle, CheckCircle2, Phone, Plus, ShieldAlert, Trash2, User, X } from 'lucide-react-native';
 import { BottomSheet, Dialog } from '../../components/kit';
@@ -172,7 +172,9 @@ export default function SOSContacts() {
       </ScrollView>
 
       <BottomSheet visible={showAddSheet} onClose={() => setShowAddSheet(false)} backdrop={color.overlay} spring={{ stiffness: 320, damping: 26 }} panelStyle={styles.sheet}>
-        <KeyboardAvoidingView behavior="padding" style={{ paddingBottom: space.xxl + insets.bottom }}>
+        {/* The sheet itself lifts above the keyboard (BottomSheet); a second KeyboardAvoidingView here
+            pushed the fields up twice, under the sheet's height cap, so the keyboard covered them. */}
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: space.xxl + insets.bottom }}>
           <View style={styles.handle} />
           <View style={styles.sheetHead}>
             <Text style={[type.heading, styles.grow, { color: color.text }]} accessibilityRole="header">Add SOS contact</Text>
@@ -212,7 +214,7 @@ export default function SOSContacts() {
             />
             <Button title="Save contact" size="lg" loading={saving} disabled={saving} onPress={handleAdd} />
           </View>
-        </KeyboardAvoidingView>
+        </ScrollView>
       </BottomSheet>
 
       <Dialog visible={!!deleteTarget} onClose={() => setDeleteTarget(null)} backdrop={color.overlay} panelStyle={styles.dialog}>

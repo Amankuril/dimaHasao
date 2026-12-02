@@ -98,7 +98,8 @@ export default function RideDetail() {
       vehicle: driver.vehicleType || ride?.vehicleIconType || 'Taxi',
       paymentMethod: String(ride?.paymentMethod || ride?.payment_method || ride?.paymentType || ride?.payment_type || 'cash').trim().toLowerCase() === 'cash' ? 'Cash' : 'Online',
       rideCode,
-      shortRideCode: rideCode.length > 14 ? `${rideCode.slice(0, 6)}...${rideCode.slice(-4)}` : rideCode,
+      // A short, readable trip code (the last six characters); the full 24-character id was too long.
+      shortRideCode: rideCode.length > 8 ? rideCode.slice(-6).toUpperCase() : rideCode.toUpperCase(),
     };
   }, [ride, id]);
 
@@ -161,8 +162,8 @@ export default function RideDetail() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <View style={styles.statusRow}>
           <StatusBadge label={sentence(details.statusLabel)} tone={statusT} />
-          <Text style={[type.caption, { color: color.textMuted }]} numberOfLines={1} selectable accessibilityLabel={`Trip ID ${details.rideCode}`}>
-            ID {details.rideCode}
+          <Text style={[type.caption, { color: color.textMuted }]} numberOfLines={1} selectable accessibilityLabel={`Trip ID ${details.shortRideCode}`}>
+            Trip #{details.shortRideCode}
           </Text>
         </View>
 

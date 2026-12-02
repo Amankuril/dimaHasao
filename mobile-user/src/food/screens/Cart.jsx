@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Animated, Easing, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -823,7 +823,7 @@ export default function Cart() {
 
       {/* All coupons */}
       <BottomSheet visible={showCouponSheet && !appliedCoupon && !isCartUnavailable} onClose={() => setShowCouponSheet(false)} backdrop={color.overlay} panelStyle={[styles.sheet, { maxHeight: height * 0.85 }]}>
-        <KeyboardAvoidingView behavior="padding" style={{ flexShrink: 1 }}>
+        <View style={{ flexShrink: 1 }}>
           <View style={[styles.sheetHead, { paddingTop: space.lg, borderBottomWidth: 1, borderBottomColor: color.border }]}>
             <View style={{ flex: 1 }}>
               <Text style={[type.heading, { color: color.text }]} accessibilityRole="header">
@@ -859,7 +859,7 @@ export default function Cart() {
               <Text style={styles.sheetEmpty}>No offers available right now. You can still enter a coupon code above.</Text>
             )}
           </ScrollView>
-        </KeyboardAvoidingView>
+        </View>
       </BottomSheet>
 
       {/* Share */}

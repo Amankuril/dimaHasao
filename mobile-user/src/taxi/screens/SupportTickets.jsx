@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { FlatList, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AlertCircle, Check, ChevronDown, ChevronRight, Headset, Plus, X } from 'lucide-react-native';
 import { BottomSheet } from '../../components/kit';
@@ -144,7 +144,7 @@ export default function SupportTickets() {
       />
 
       <BottomSheet visible={showForm} onClose={() => setShowForm(false)} backdrop={color.overlay} spring={{ stiffness: 320, damping: 26 }} panelStyle={[styles.sheet, { maxHeight: height * 0.9 }]}>
-        <KeyboardAvoidingView behavior="padding">
+        <View>
           <View style={styles.handle} />
           <View style={styles.sheetHead}>
             <Text style={[type.heading, styles.grow, { color: color.text }]} accessibilityRole="header">New ticket</Text>
@@ -209,7 +209,7 @@ export default function SupportTickets() {
 
             <Button title="Submit ticket" size="lg" loading={submitting} disabled={submitting} onPress={handleSubmit} />
           </ScrollView>
-        </KeyboardAvoidingView>
+        </View>
       </BottomSheet>
     </View>
   );
