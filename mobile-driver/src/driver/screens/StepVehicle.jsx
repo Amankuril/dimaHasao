@@ -14,6 +14,7 @@ import { isVehicleNumberValid, maskLetters, maskName, maskVehicleNumber, VEHICLE
 import OnboardingShell from '../components/OnboardingShell';
 import { ChipGroup, Field, OnboardingLoading, SelectField } from '../components/OnboardingFields';
 import { obCard } from '../components/onboardingTheme';
+import { useTaxiFeatures } from '../../lib/taxiFeatures';
 
 /* Port of driver/pages/registration/StepVehicle.jsx (/taxi/driver/step-vehicle). */
 
@@ -42,6 +43,8 @@ const SERVICE_CATEGORIES = [
 const currentYear = new Date().getFullYear();
 
 export default function StepVehicle() {
+  // Outstation switched off in Taxi admin -> Developer: drivers sign up for city rides only.
+  const taxiFeatures = useTaxiFeatures();
   const navigate = useNavigate();
   const session = getStoredDriverRegistrationSession();
   const phone = String(session.phone || '').replace(/\D/g, '').slice(-10);
@@ -233,7 +236,7 @@ export default function StepVehicle() {
           label={labelFor('serviceCategories', 'Trips you will take')}
           value={form.serviceCategories[0] || ''}
           onChange={(value) => set('serviceCategories')([value])}
-          options={SERVICE_CATEGORIES}
+          options={SERVICE_CATEGORIES.filter((c) => c.value !== 'outstation' || taxiFeatures.outstation)}
           columns={2}
         />
 

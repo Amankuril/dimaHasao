@@ -73,6 +73,7 @@ import {
   toLatLng,
   writeRouteBookingPreferences,
 } from '../utils/driverHomeState';
+import { useTaxiFeatures } from '../../lib/taxiFeatures';
 
 /* Web: Taxi/modules/driver/pages/DriverHome.jsx (routes `home` and `dashboard`). */
 
@@ -166,6 +167,7 @@ const DriverHome = () => {
   const [, setSocketStatus] = useState('offline');
   const [notificationCount, setNotificationCount] = useState(0);
   const [scheduledRideCount, setScheduledRideCount] = useState(0);
+  const taxiFeatures = useTaxiFeatures();
   const [scheduledRides, setScheduledRides] = useState([]);
   const [isScheduleSheetOpen, setIsScheduleSheetOpen] = useState(false);
   const [isScheduleLoading, setIsScheduleLoading] = useState(false);
@@ -1651,6 +1653,9 @@ const DriverHome = () => {
       {/* Top floating UI */}
       <View pointerEvents="box-none" style={[st.topBar, { paddingTop: topPad }]}>
         <View style={st.topLeft}>
+          {/* Scheduling switched off in Taxi admin -> Developer: the button stays only while
+              this driver still holds scheduled rides booked before it was switched off. */}
+          {taxiFeatures.scheduling || scheduledRideCount > 0 ? (
           <Press
             onPress={() => {
               loadScheduledRides();
@@ -1667,6 +1672,7 @@ const DriverHome = () => {
               </View>
             ) : null}
           </Press>
+          ) : null}
 
           <Press onPress={() => navigate('/taxi/driver/notifications')} scale={0.9} accessibilityLabel="Notifications" style={st.roundBtn}>
             <Bell size={20} color={DT.brand} />
