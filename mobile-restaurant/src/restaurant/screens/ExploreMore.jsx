@@ -14,6 +14,7 @@ import BottomNavOrders, { BOTTOM_NAV_HEIGHT } from '../components/BottomNavOrder
 import { useExploreMore } from '../hooks/pages/useExploreMore';
 import { clearModuleAuth } from '../utils/auth';
 import { Input, ScreenHeader, Switch } from './inventory/partnerKit';
+import { filterFoodItems, useFoodFeatures } from '../../lib/foodFeatures';
 
 function Avatar({ image, size }) {
   const uri = image?.url || (typeof image === 'string' ? image : '');
@@ -61,7 +62,11 @@ export default function ExploreMore() {
   // a non-existent isTakeawayEnabled, so it always said "Off" and the switch
   // opened off (saving it unchanged turned takeaway off).
   const takeawayOn = Boolean(restaurantData?.takeawaySettings?.isEnabled ?? restaurantData?.isTakeawayEnabled);
-  const sections = getFilteredSections();
+  // Dining Reservations / Takeaway hidden while switched off in Global admin -> Developer.
+  const foodFeatures = useFoodFeatures();
+  const sections = getFilteredSections()
+    .map((section) => ({ ...section, items: filterFoodItems(foodFeatures, section.items) }))
+    .filter((section) => section.items.length > 0);
 
   const openItem = (item) => {
     if (item.id === 6) {

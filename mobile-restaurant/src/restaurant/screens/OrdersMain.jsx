@@ -13,6 +13,7 @@ import { useOrdersMain } from '../hooks/pages/useOrdersMain';
 import { AllOrders, CancelledOrders, CompletedOrders, OutForDeliveryOrders, PreparingOrders, ReadyOrders, SearchResults, TableBookings, TakeawayOrders } from './orders/lists';
 import { EmptyState } from './orders/parts';
 import { CancelPopup, NewOrderPopup, OrderSheet, RejectPopup, VerifyTakeawayPopup } from './orders/popups';
+import { useFoodFeatures } from '../../lib/foodFeatures';
 
 const QUICK_FILTER_TABS = ['all', 'preparing', 'ready', 'out-for-delivery', 'table-booking', 'takeaway-orders'];
 
@@ -64,6 +65,7 @@ function QuickFilter({ icon: Icon, label, on, onPress, count, pulse }) {
 
 /** Port of Food/pages/restaurant/OrdersMain.jsx (/food/restaurant): the restaurant's home. */
 export default function OrdersMain() {
+  const foodFeatures = useFoodFeatures();
   const h = useOrdersMain();
   // Root screen: the old wrapper asked "Exit App?" before leaving.
   const lastBack = useRef(0);
@@ -237,7 +239,7 @@ export default function OrdersMain() {
           </Card>
         ) : null}
 
-        {pendingDiningRequest ? (
+        {pendingDiningRequest && foodFeatures.dining ? (
           <Card style={styles.banner}>
             <View style={styles.bannerHead}>
               <View style={[styles.bannerIcon, { backgroundColor: color.infoSoft }]}>
@@ -259,6 +261,7 @@ export default function OrdersMain() {
 
         {showQuickFilters ? (
           <View style={styles.quickRow}>
+            {foodFeatures.takeaway ? (
             <QuickFilter
               icon={ShoppingBag}
               label="Takeaway orders"
@@ -267,6 +270,8 @@ export default function OrdersMain() {
               count={activeTakeawayCount > 0 && activeFilter !== 'all' ? activeTakeawayCount : 0}
               pulse={activeTakeawayCount > 0 && activeFilter !== 'all'}
             />
+            ) : null}
+            {foodFeatures.dining ? (
             <QuickFilter
               icon={Utensils}
               label="Dining booking"
@@ -275,6 +280,7 @@ export default function OrdersMain() {
               count={pendingBookingsCount > 0 ? pendingBookingsCount : 0}
               pulse={pendingBookingsCount > 0}
             />
+            ) : null}
           </View>
         ) : null}
 

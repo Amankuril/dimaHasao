@@ -7,6 +7,7 @@ import { localStore } from '../../lib/storage';
 import { setCurrentPath } from '../utils/alertPlatform';
 import { HOTEL_HOME, hasHotelProfile, isHotelOpen } from '../utils/partnerSession';
 import { color } from '../../theme';
+import { foodFeatureForPath, useFoodFeatures } from '../../lib/foodFeatures';
 
 /*
  * Web: Food/components/restaurant/RestaurantRouter.jsx. The routes that sit
@@ -29,6 +30,7 @@ export default function RestaurantShell() {
   usePushNotifications(!booting && signedIn);
   // Ported code that reads window.location.pathname asks alertPlatform for it.
   setCurrentPath(pathname);
+  const foodFeatures = useFoodFeatures();
   if (booting) return null;
   /*
    * usePathname is the app-wide path, and this shell stays mounted under
@@ -80,6 +82,9 @@ export default function RestaurantShell() {
       return <Redirect href={`${HOME}/pending-verification`} />;
     }
   }
+  // Dining / takeaway switched off in Global admin -> Developer: their screens cannot be opened.
+  const blockedFeature = sub.startsWith('reservations') ? 'dining' : foodFeatureForPath(sub);
+  if (signedIn && blockedFeature && foodFeatures[blockedFeature] === false) return <Redirect href={HOME} />;
   return (
     <View style={{ flex: 1, backgroundColor: color.bg }}>
       {/* A screen that stays mounted under the stack keeps its own light bar; set it per route so a white screen never inherits it. */}

@@ -5,9 +5,11 @@ import { color, radii, space, type } from '../../theme';
 import { PageHeader, Toggle } from '../components/ui';
 import { ShadButton, ShadDialog } from '../components/ShadDialog';
 import { useRestaurantStatus } from '../hooks/pages/useRestaurantStatus';
+import { useFoodFeatures } from '../../lib/foodFeatures';
 
 /** Port of Food/pages/restaurant/RestaurantStatus.jsx (/food/restaurant/status). */
 export default function RestaurantStatus() {
+  const foodFeatures = useFoodFeatures();
   const h = useRestaurantStatus();
   const {
     navigate, location, goBack, deliveryStatus, takeawayStatus, restaurantData, loading, currentDateTime, isWithinTimings, showOutletClosedDialog, setShowOutletClosedDialog,
@@ -56,8 +58,12 @@ export default function RestaurantStatus() {
           {/* Switched on but closed by the outlet timings is not receiving orders: show what customers get. */}
           {statusRow('Delivery status', deliveryStatus && !isDayClosed && isWithinTimings !== false, 'Receiving orders', 'Not receiving orders', handleDeliveryStatusChange, Bike)}
           <View style={styles.divider} />
-          {statusRow('Takeaway status', takeawayStatus, 'Pickup orders are enabled', 'Pickup orders are disabled', handleTakeawayStatusChange, ShoppingBag)}
-          <View style={styles.divider} />
+          {foodFeatures.takeaway ? (
+            <>
+              {statusRow('Takeaway status', takeawayStatus, 'Pickup orders are enabled', 'Pickup orders are disabled', handleTakeawayStatusChange, ShoppingBag)}
+              <View style={styles.divider} />
+            </>
+          ) : null}
 
           <View style={styles.slot}>
             <View style={[styles.rowIcon, { backgroundColor: color.primarySoft }]}>
