@@ -14,6 +14,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '../lib/queryClient';
 import { useTwDevice } from '../lib/tw';
 import { AuthProvider, useAuth } from '../context/AuthContext';
+import { usePushNotifications } from '../lib/push';
 import AnimatedSplash from '../components/AnimatedSplash';
 import OfflineBanner from '../components/OfflineBanner';
 import { ToastContainer } from '../components/Toast';
@@ -30,7 +31,9 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 setHomeResolver(currentAdminHome);
 
 function Boot() {
-  const { booting } = useAuth();
+  const { booting, signedIn } = useAuth();
+  // Admin push (SOS alerts etc.): registers the device token while signed in.
+  usePushNotifications(!booting && signedIn);
   useTwDevice();
   // The families and weights the admin web loads (index.html, Taxi/index.css, the auth shell).
   const [fontsLoaded, fontError] = useFonts({

@@ -18,12 +18,14 @@
       "permissions": [
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION",
-        "CAMERA"
+        "CAMERA",
+        "POST_NOTIFICATIONS"
       ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW"
-      ]
+      ],
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "bundler": "metro"
@@ -62,6 +64,12 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "Your location is used to centre maps when you draw or view service zones."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#18181B"
         }
       ],
       "./plugins/withReleaseSigning"

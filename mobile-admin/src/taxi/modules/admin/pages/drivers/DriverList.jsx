@@ -76,6 +76,8 @@ const DriverList = ({ mode = 'approved' }) => {
     isSubmitting: false,
   });
   const [drivers, setDrivers] = useState([]);
+  // Go-online selfie, shown full size in the app (window.open got a relative /uploads path and opened nothing).
+  const [selfiePreview, setSelfiePreview] = useState(null);
   // The vehicle-type filter listed made-up Sedan/SUV/Hatchback; it now lists the admin's own types.
   const [vehicleTypeOptions, setVehicleTypeOptions] = useState([]);
   useEffect(() => {
@@ -369,10 +371,10 @@ const DriverList = ({ mode = 'approved' }) => {
                       <Button
                         type="button"
                         accessibilityLabel={`Open ${driver.name} selfie`}
-                        onClick={() => window.open(driver.onlineSelfieImage, '_blank', 'noopener,noreferrer')}
-                        className="h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-white"
+                        onClick={() => setSelfiePreview(driver)}
+                        className="h-14 w-14 items-center justify-center rounded-lg border border-slate-200 bg-white overflow-hidden"
                       >
-                        <Img src={driver.onlineSelfieImage} alt={`${driver.name} selfie`} className="h-8 w-8 rounded" />
+                        <Img src={driver.onlineSelfieImage} alt={`${driver.name} selfie`} className="h-14 w-14" contentFit="cover" />
                       </Button>
                     ) : (
                       <Span className="text-xs text-slate-400">No selfie</Span>
@@ -528,6 +530,26 @@ const DriverList = ({ mode = 'approved' }) => {
           </Overlay>
         )}
       </AnimatePresence>
+      {selfiePreview ? (
+        <Overlay className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/70" onClick={() => setSelfiePreview(null)} onClose={() => setSelfiePreview(null)}>
+          <Div className="bg-white rounded-xl w-full max-w-sm border border-slate-200 p-4 gap-3">
+            <Div className="flex-row items-center justify-between">
+              <Div className="flex-1 min-w-0">
+                <P className="text-base font-semibold text-slate-900" numberOfLines={1}>{selfiePreview.name}</P>
+                <P className="text-xs text-slate-500">
+                  {selfiePreview.onlineSelfieCapturedAt
+                    ? `Selfie taken ${new Date(selfiePreview.onlineSelfieCapturedAt).toLocaleString('en-IN')}`
+                    : 'Go-online selfie'}
+                </P>
+              </Div>
+              <Button onClick={() => setSelfiePreview(null)} accessibilityLabel="Close selfie" className="h-11 w-11 items-center justify-center rounded-lg">
+                <UiIcon as={XCircle} size={20} className="text-slate-500" />
+              </Button>
+            </Div>
+            <Img src={selfiePreview.onlineSelfieImage} alt={`${selfiePreview.name} selfie`} className="w-full rounded-lg bg-slate-100" style={{ aspectRatio: 3 / 4 }} contentFit="cover" />
+          </Div>
+        </Overlay>
+      ) : null}
     </AdminPage>
   );
 };
