@@ -12,6 +12,7 @@ import { ModuleAccordion } from '../../components/dh/ModuleAccordion';
 import { dhs } from '../../components/dh/ui';
 import { useBooking } from '../../context/BookingContext';
 import { MODULE_SECTIONS } from '../../data/moduleSections';
+import { filterTaxiItems, useTaxiFeatures } from '../../lib/taxiFeatures';
 import { openExternal } from '../../lib/links';
 import { telHref, useContactSettings } from '../../lib/contacts';
 import { color, elevation, radii, space, type } from '../../theme';
@@ -35,6 +36,7 @@ const SERVICES = [
 ];
 
 export default function MoreScreen() {
+  const taxiFeatures = useTaxiFeatures();
   const insets = useSafeAreaInsets();
   const { user, logout, showToast } = useBooking();
   // Set in Global admin → Brand & Contact.
@@ -104,7 +106,7 @@ export default function MoreScreen() {
             <Text style={styles.hint}>Every module’s own tabs</Text>
           </View>
           {MODULE_SECTIONS.map((section) => (
-            <ModuleAccordion key={section.id} section={section} rows={section.services} onNavigate={(path) => router.navigate(path)} />
+            <ModuleAccordion key={section.id} section={section} rows={filterTaxiItems(taxiFeatures, section.services)} onNavigate={(path) => router.navigate(path)} />
           ))}
         </View>
 

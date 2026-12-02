@@ -7,6 +7,7 @@ import { color, radii, space, type } from '../../theme';
 import { ErrorState, LoadingState, PageTitle, Pulse, RouteLines, statusTone, useNavPad } from '../account/ui';
 import { useActivity } from '../hooks/useActivity';
 import { TABS } from '../components/activity/activityHelpers';
+import { useTaxiFeatures } from '../../lib/taxiFeatures';
 import { toSrc } from '../components/live/parts';
 
 const EMPTY_MESSAGES = { all: 'Nothing here yet', rides: 'No rides yet', outstation: 'No outstation trips yet', scheduled: 'No scheduled rides', support: 'No support requests yet' };
@@ -73,6 +74,7 @@ function ActivityCard({ type: kind, title, address, date, time, status, price, o
 
 /** Port of Taxi/modules/user/pages/Activity.jsx and components/activity/* (logic: useActivity). */
 export default function Activity() {
+  const taxiFeatures = useTaxiFeatures();
   const bottomPad = useNavPad(space.xxl);
   const {
     activeTab, setActiveTab, activities, loading, error, setReloadKey, setCurrentPage, pagination, navigate, routePrefix, currentRide, driverName, serviceType,
@@ -87,7 +89,7 @@ export default function Activity() {
 
       <View style={styles.tabsBar}>
         <ChipRow style={{ flexGrow: 0 }} contentStyle={styles.tabs}>
-          {TABS.map((tab) => (
+          {TABS.filter((tab) => (tab === 'Outstation' ? taxiFeatures.outstation : tab === 'Scheduled' ? taxiFeatures.scheduling : true)).map((tab) => (
             <Chip key={tab} label={tab} selected={activeTab === tab} onPress={() => setActiveTab(tab)} style={styles.tab} />
           ))}
         </ChipRow>

@@ -14,6 +14,7 @@ import { socketService } from '../../api/socket';
 import { clearCurrentRide } from '../../services/currentRideService';
 import { userAuthService } from '../../services/authService';
 import { PageTitle, useNavPad } from '../ui';
+import { filterTaxiItems, useTaxiFeatures } from '../../../lib/taxiFeatures';
 
 // Web: Taxi/modules/user/pages/Profile.jsx (/taxi/user/profile, a main tab)
 
@@ -64,6 +65,7 @@ const SECTIONS = [
 ];
 
 export default function Profile() {
+  const taxiFeatures = useTaxiFeatures();
   const bottomPad = useNavPad(space.xxl);
   const { logout } = useAuth();
   const [profile, setProfile] = useState({ name: '', phone: '', profileImage: '', stats: { trips: 0, rating: 0, wallet: 0 } });
@@ -173,7 +175,7 @@ export default function Profile() {
           </View>
         </Card>
 
-        {SECTIONS.map((section) => (
+        {SECTIONS.map((s) => ({ ...s, items: filterTaxiItems(taxiFeatures, s.items) })).filter((s) => s.items.length > 0).map((section) => (
           <View key={section.title} style={st.section}>
             <SectionHeader title={section.title} />
             <Card padded={false} style={st.group}>

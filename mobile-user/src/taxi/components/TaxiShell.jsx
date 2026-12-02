@@ -13,6 +13,7 @@ import { clearCurrentRide } from '../services/currentRideService';
 import { addRealtimeNotification } from '../store/realtimeNotificationStore';
 import { syncUpcomingRideReminders } from '../store/upcomingRideReminderService';
 import { events } from '../../lib/events';
+import { taxiFeatureForPath, useTaxiFeatures } from '../../lib/taxiFeatures';
 import { toast } from '../../lib/notify';
 
 /*
@@ -103,7 +104,12 @@ export default function TaxiShell() {
     if (!atTaxiHome && router.canGoBack()) router.back();
     else router.navigate('/app');
   };
+  const taxiFeatures = useTaxiFeatures();
   if (booting) return null;
+  // A flow switched off in Taxi admin -> Developer cannot be opened, even from an
+  // old link or a notification: back to the taxi home.
+  const blockedFeature = taxiFeatureForPath(pathname);
+  if (blockedFeature && taxiFeatures[blockedFeature] === false) return <Redirect href="/taxi/user" />;
   // Guests cannot browse taxi: the shared login, returning to where they were.
   if (!signedIn) return <Redirect href={{ pathname: '/app/login', params: { from: pathname } }} />;
   return (

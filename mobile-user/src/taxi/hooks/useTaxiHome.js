@@ -1,3 +1,4 @@
+import { isTaxiItemEnabled, useTaxiFeatures } from '../../lib/taxiFeatures';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useNavigate } from '../../lib/webRouter';
@@ -115,13 +116,15 @@ export function useTaxiHome() {
   }, [currentRide]);
 
   const rawBanners = liveUiSettings?.promos || defaultSettings.promos;
+  const taxiFeatures = useTaxiFeatures();
   const promoBanners = useMemo(() => {
     if (!Array.isArray(rawBanners)) return [];
     return rawBanners.filter((b) => {
       const imageSrc = b.uploadedImage || b.imageUrl || b.image || b.bannerImage || b.thumbnail || b.url;
-      return b.status !== false && b.status !== 'inactive' && imageSrc;
+      // Banners for a flow switched off in Taxi admin -> Developer (an outstation or airport banner) are dropped.
+      return b.status !== false && b.status !== 'inactive' && imageSrc && isTaxiItemEnabled(taxiFeatures, b);
     });
-  }, [rawBanners]);
+  }, [rawBanners, taxiFeatures]);
 
   useEffect(() => {
     setCurrentPromoIndex(0);

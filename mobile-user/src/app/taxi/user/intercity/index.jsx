@@ -17,6 +17,7 @@ import usePlatformSettings from '../../../../shared/hooks/usePlatformSettings';
 import { userService } from '../../../../taxi/services/userService';
 import { DISTRICT_CENTER, HAS_VALID_GOOGLE_MAPS_KEY } from '../../../../taxi/utils/googleMaps';
 import { getTaxiUserRoutePrefix } from '../../../../taxi/utils/routePrefix';
+import { useTaxiFeatures } from '../../../../lib/taxiFeatures';
 
 // Web: Taxi/modules/user/pages/intercity/IntercityHome.jsx (/taxi/user/intercity)
 // The Maps JS SDK (autocomplete / geocoder / GoogleMap) is replaced by react-native-maps and the backend geocode proxy.
@@ -91,6 +92,8 @@ const regionFor = (c, delta = 0.01) => ({ latitude: c.lat, longitude: c.lng, lat
 
 export default function IntercityHome() {
   const navigate = useNavigate();
+  // Scheduling switched off in Taxi admin -> Developer: outstation trips start now; no trip-start picker.
+  const { scheduling: schedulingEnabled } = useTaxiFeatures();
   const insets = useSafeAreaInsets();
   const routePrefix = getTaxiUserRoutePrefix();
   // The district's own number, set once in Global Settings.
@@ -400,9 +403,9 @@ export default function IntercityHome() {
         fromCity: effectiveFromCity,
         toCity: flowPackage.destination,
         tripType,
-        rideMode: 'schedule',
+        rideMode: schedulingEnabled ? 'schedule' : 'now',
         date: travelDate,
-        scheduledAt: combinedScheduledAt.toISOString(),
+        scheduledAt: schedulingEnabled ? combinedScheduledAt.toISOString() : null,
         selectedPackages: [flowPackage],
         pickupAddress,
         pickupCoords,
@@ -522,6 +525,7 @@ export default function IntercityHome() {
               <IconButton icon={ArrowUpDown} label="Swap pickup and drop" iconSize={18} iconColor={color.primary} onPress={handleSwapLocations} style={st.swapBtn} />
             </View>
 
+            {schedulingEnabled ? (
             <Press onPress={triggerDateTimePicker} scale={1} accessibilityLabel={`Trip start ${displayDateStr} ${displayTimeStr}. Change`} style={st.tripStart}>
               <View style={st.calIcon}><Calendar size={20} color={color.goldText} /></View>
               <View style={st.locText}>
@@ -533,6 +537,7 @@ export default function IntercityHome() {
               </View>
               <ChevronRight size={20} color={color.textMuted} />
             </Press>
+            ) : null}
 
             <Button title="Explore cabs" size="lg" iconRight={ChevronRight} onPress={handleExploreCabs} style={{ marginTop: space.xl }} />
           </View>

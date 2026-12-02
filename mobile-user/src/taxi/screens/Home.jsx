@@ -18,6 +18,7 @@ import { DISTRICT_PLACES } from '../constants/districtPlaces';
 import LocationMapSection from '../components/home/LocationMapSection';
 import { normalizeAssetUrl, useSettings } from '../context/SettingsContext';
 import SuperAppHomeHeader from '../components/home/SuperAppHomeHeader';
+import { filterTaxiItems, isTaxiItemEnabled, useTaxiFeatures } from '../../lib/taxiFeatures';
 import {
   SafeImage, airplaneIcon, bikeFallback, busFallback, busStationIcon, calculateDistanceKm, defaultSettings, deliveryFallback, fallbackCar, getDynamicImageSrc,
   parcelFallback, railwayIcon, seamlessHighwayBg, taxiFallback, toSource, truckFallback, yellowTaxiImg,
@@ -209,7 +210,12 @@ function ServiceGrid({ navigate, onOpenAll, onLoadServices }) {
     };
   }, []);
 
-  const activeModules = useMemo(() => (modules || []).filter((m) => m.active === 1 || m.active === true || String(m.active) === '1' || String(m.active) === 'true'), [modules]);
+  const taxiFeatures = useTaxiFeatures();
+  // Modules of a flow switched off in Taxi admin -> Developer never reach a tile (the server drops them too).
+  const activeModules = useMemo(
+    () => (modules || []).filter((m) => (m.active === 1 || m.active === true || String(m.active) === '1' || String(m.active) === 'true') && isTaxiItemEnabled(taxiFeatures, m)),
+    [modules, taxiFeatures],
+  );
   const parcelModule = activeModules.find(isParcelModule);
   const bikeModule = activeModules.find(isBikeModule);
   const rideModule = activeModules.find(isRideModule);
@@ -250,7 +256,7 @@ function ServiceGrid({ navigate, onOpenAll, onLoadServices }) {
     onLoadServices?.(services);
   }, [services, onLoadServices]);
 
-  const items = (uiSettings?.everything || GRID_DEFAULT_EVERYTHING).filter(active).sort(byOrder);
+  const items = filterTaxiItems(taxiFeatures, (uiSettings?.everything || GRID_DEFAULT_EVERYTHING).filter(active)).sort(byOrder);
   const moduleIcon = (m, fallback) => (m ? normalizeAssetUrl(m.mobile_menu_icon) || fallback : fallback);
 
   return (
@@ -385,8 +391,9 @@ export default function TaxiHome() {
   } = useTaxiHome();
 
   const sections = uiSettings?.homeSections;
-  const exploreCards = (uiSettings?.explore || defaultSettings.explore).filter(active).sort(byOrder);
-  const goPlacesCards = (uiSettings?.goPlaces || defaultSettings.goPlaces).filter(active).sort(byOrder);
+  const taxiFeatures = useTaxiFeatures();
+  const exploreCards = filterTaxiItems(taxiFeatures, (uiSettings?.explore || defaultSettings.explore).filter(active)).sort(byOrder);
+  const goPlacesCards = filterTaxiItems(taxiFeatures, (uiSettings?.goPlaces || defaultSettings.goPlaces).filter(active)).sort(byOrder);
   const footer = { ...defaultSettings.footer, ...(uiSettings?.footer || {}) };
   const exploreIcon = (title) => {
     const t = lower(title);

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTaxiFeatures } from '../../lib/taxiFeatures';
 import MapView, { Marker, PROVIDER_GOOGLE, Polyline } from 'react-native-maps';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { ArrowLeft, Banknote, Check, CheckCircle2, Clock3, Eye, Minus, Plus, TicketPercent, User } from 'lucide-react-native';
@@ -39,6 +40,14 @@ export default function SelectVehicle() {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const s = useSelectVehicle();
+  // Scheduling switched off in Taxi admin -> Developer: no "Later", and a schedule carried in from an old screen is dropped.
+  const { scheduling: schedulingEnabled } = useTaxiFeatures();
+  useEffect(() => {
+    if (!schedulingEnabled && s.rideMode === 'schedule') {
+      s.setRideMode('now');
+      s.setScheduledAt?.('');
+    }
+  }, [schedulingEnabled, s.rideMode]); // eslint-disable-line react-hooks/exhaustive-deps
   const {
     navigate, routeState, pickup, drop, pickupPosition, dropPosition, stops, onlineDrivers, selectedVehicle, tripMetrics, openLocationEditor, rideMode, setRideMode,
     scheduledAt, setScheduledAt, setScheduleError, scheduleError, minScheduledAt, maxScheduledAt, isInitialVehicleResultsLoading, vehicleLoadError,
@@ -190,10 +199,12 @@ export default function SelectVehicle() {
                 </Press>
               </View>
             </View>
-            <Press scale={0.96} onPress={pickSchedule} accessibilityLabel={rideMode === 'schedule' ? 'Scheduled for later. Change time' : 'Ride now. Schedule for later'} style={[styles.when, rideMode === 'schedule' ? styles.whenOn : null]}>
-              <Clock3 size={18} color={rideMode === 'schedule' ? color.onPrimary : color.primary} />
-              <Text style={[styles.whenText, rideMode === 'schedule' ? { color: color.onPrimary } : null]}>{rideMode === 'schedule' ? 'Later' : 'Now'}</Text>
-            </Press>
+            {schedulingEnabled ? (
+              <Press scale={0.96} onPress={pickSchedule} accessibilityLabel={rideMode === 'schedule' ? 'Scheduled for later. Change time' : 'Ride now. Schedule for later'} style={[styles.when, rideMode === 'schedule' ? styles.whenOn : null]}>
+                <Clock3 size={18} color={rideMode === 'schedule' ? color.onPrimary : color.primary} />
+                <Text style={[styles.whenText, rideMode === 'schedule' ? { color: color.onPrimary } : null]}>{rideMode === 'schedule' ? 'Later' : 'Now'}</Text>
+              </Press>
+            ) : null}
           </View>
           {tripMetrics.distanceMeters > 0 ? (
             <View style={styles.metrics}>

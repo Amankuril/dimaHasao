@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
@@ -7,6 +8,7 @@ import { Press } from '../../components/ui';
 import { Button, EmptyState, IconButton, StatusBadge } from '../../components/ds';
 import { color, elevation, radii, space, type } from '../../theme';
 import { useIntercityVehicle } from '../hooks/useIntercityVehicle';
+import { useTaxiFeatures } from '../../lib/taxiFeatures';
 
 const fromDateValue = (value) => {
   const [y, m, d] = String(value || '').split('-').map(Number);
@@ -17,6 +19,11 @@ const fromDateValue = (value) => {
 export default function IntercityVehicle() {
   const insets = useSafeAreaInsets();
   const h = useIntercityVehicle();
+  const { scheduling: schedulingEnabled } = useTaxiFeatures();
+  // Scheduling switched off in Taxi admin -> Developer: only "Ride now".
+  useEffect(() => {
+    if (!schedulingEnabled && h.rideMode === 'schedule') h.setRideMode('now');
+  }, [schedulingEnabled, h.rideMode]); // eslint-disable-line react-hooks/exhaustive-deps
   if (h.__guard) return null;
 
   const {
@@ -118,7 +125,7 @@ export default function IntercityVehicle() {
           </View>
 
           <View style={styles.row2} accessibilityRole="radiogroup">
-            {[['now', 'Ride now', Clock3], ['schedule', 'Schedule', Calendar]].map(([mode, label, Icon]) => {
+            {[['now', 'Ride now', Clock3], ...(schedulingEnabled ? [['schedule', 'Schedule', Calendar]] : [])].map(([mode, label, Icon]) => {
               const active = rideMode === mode;
               return (
                 <Press key={mode} onPress={() => setRideMode(mode)} accessibilityRole="radio" accessibilityState={{ selected: active }} style={[styles.choice, active ? styles.choiceOn : null]}>
@@ -144,7 +151,7 @@ export default function IntercityVehicle() {
               {scheduleError ? (
                 <Text style={styles.scheduleError} accessibilityLiveRegion="polite">{scheduleError}</Text>
               ) : (
-                <Text style={styles.hint}>Drivers will be notified automatically around this scheduled time.</Text>
+                <Text style={styles.hint}>Nearby drivers are offered the trip as soon as you book.</Text>
               )}
             </View>
           ) : null}
