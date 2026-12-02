@@ -44,7 +44,8 @@ const BookingCard = ({ booking }) => {
   const checkOutDate = formatDate(booking.checkOutDate || booking.checkOut);
   const nights = calculateNights(booking.checkInDate || booking.checkIn, booking.checkOutDate || booking.checkOut);
   const guestCount = (booking.guests?.adults || 1) + (booking.guests?.children || 0);
-  const unitsCount = 1;
+  // Was a fixed 1 (same as #76 on the detail page).
+  const unitsCount = Number(booking.rooms || booking.nightlyBreakdown?.[0]?.units || 1);
   const hotelName = booking.propertyId?.propertyName || booking.propertyId?.name || 'Property';
   const bookingId = booking.bookingId || booking._id?.slice(-8).toUpperCase();
 
@@ -98,7 +99,7 @@ const BookingCard = ({ booking }) => {
           <View style={styles.detail}>
             <BedDouble size={16} color={color.textMuted} />
             <Text style={styles.detailText}>
-              {unitsCount} {unitLabel}
+              {unitsCount} {unitLabel}{unitsCount === 1 ? '' : 's'}
             </Text>
           </View>
         </View>
