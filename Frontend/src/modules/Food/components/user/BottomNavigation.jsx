@@ -10,10 +10,12 @@ import {
   getLandingSettingsPublic,
 } from "@food/utils/foodPageCache"
 import { subscribeBottomNavShow } from "@food/utils/bottomNavEvents"
+import { isFoodItemEnabled, useFoodFeatures } from '@/shared/utils/foodFeatures'
 
 const HIDE_LOCK_MS = 900
 
 export default function BottomNavigation() {
+  const foodFeatures = useFoodFeatures() // Global admin -> Developer hides switched-off tabs
   const location = useLocation()
   const navigate = useNavigate()
   const pathname = location.pathname
@@ -248,7 +250,7 @@ export default function BottomNavigation() {
       <div
         className="max-w-md mx-auto h-18 bg-white dark:bg-[#1a1a1a] border border-gray-100 dark:border-white/10 shadow-[0_15px_40px_-10px_rgba(0,0,0,0.3)] flex items-center justify-around px-2 rounded-[2rem] overflow-hidden pointer-events-auto"
       >
-        {navItems.map((item) => (
+        {navItems.filter((item) => isFoodItemEnabled(foodFeatures, { path: item.to })).map((item) => (
           <button
             key={item.id}
             type="button"

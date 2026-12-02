@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback } from "react"
 import { authAPI, userAPI } from "@food/api"
 import { normalizeImageUrl } from "@food/utils/common"
+import { useFoodFeatures } from "@/shared/utils/foodFeatures"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -108,10 +109,14 @@ export function ProfileProvider({ children }) {
   }, [])
 
   // orderType state - stored in localStorage for persistence
-  const [orderType, _setOrderType] = useState(() => {
+  // Takeaway / dining switched off in Global admin -> Developer: a saved order
+  // type of that kind reads as delivery, so carts and checkout never send it.
+  const foodFeatures = useFoodFeatures()
+  const [storedOrderType, _setOrderType] = useState(() => {
     const saved = localStorage.getItem("userOrderType")
     return (saved && ["delivery", "dining", "takeaway"].includes(saved)) ? saved : "delivery"
   })
+  const orderType = foodFeatures[storedOrderType] === false ? "delivery" : storedOrderType
 
   // Helper to check if authenticated
   const isAuthenticated = useMemo(() => {
@@ -163,7 +168,7 @@ export function ProfileProvider({ children }) {
 
   // Wrap setOrderType to SYNCHRONOUSLY save to localStorage before React re-render
   const setOrderType = (newType) => {
-    if (["delivery", "dining", "takeaway"].includes(newType)) {
+    if (["delivery", "dining", "takeaway"].includes(newType) && foodFeatures[newType] !== false) {
       localStorage.setItem("userOrderType", newType)
       _setOrderType(newType)
     }

@@ -3,6 +3,7 @@ import { Search } from "lucide-react"
 import { adminAPI } from "@food/api"
 import { toast } from "sonner"
 import AdminListPagination from "@food/components/admin/AdminListPagination"
+import { useFoodFeatures } from "@/shared/utils/foodFeatures"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -11,6 +12,7 @@ const RequiredMark = () => <span className="text-red-500">*</span>
 
 
 export default function Coupons() {
+  const foodFeatures = useFoodFeatures() // Global admin -> Developer hides switched-off food flows
   const [searchQuery, setSearchQuery] = useState("")
   const [debouncedSearch, setDebouncedSearch] = useState("")
   const [currentPage, setCurrentPage] = useState(1)
@@ -414,7 +416,7 @@ export default function Coupons() {
                   >
                     <option value="all">Both</option>
                     <option value="delivery">Delivery</option>
-                    <option value="takeaway">Takeaway</option>
+                    {foodFeatures.takeaway ? <option value="takeaway">Takeaway</option> : null}
                   </select>
                 </div>
 

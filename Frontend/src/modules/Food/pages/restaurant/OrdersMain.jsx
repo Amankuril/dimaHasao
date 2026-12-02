@@ -41,6 +41,7 @@ import {
   getOrderMarkupTotal,
   getCustomerFacingOrderTotal,
 } from "@food/utils/restaurantOrderPricing";
+import { useFoodFeatures } from "@/shared/utils/foodFeatures"
 const debugLog = (...args) => { };
 const debugWarn = (...args) => { };
 const debugError = (...args) => { };
@@ -1264,6 +1265,7 @@ class OrdersErrorBoundary extends Component {
 }
 
 function OrdersMainInner() {
+  const foodFeatures = useFoodFeatures()
   const navigate = useNavigate();
   // Restaurant notifications hook for real-time orders
   const {
@@ -3007,7 +3009,8 @@ function OrdersMainInner() {
           activeFilter === 'takeaway-orders'
         ) && (
             <div className="pt-2 pb-2 flex justify-center gap-3 w-full">
-              {/* Takeaway Orders button — count hidden on 'all' tab */}
+              {foodFeatures.takeaway ? (<>
+{/* Takeaway Orders button — count hidden on 'all' tab */}
               <motion.button
                 onClick={() => {
                   if (activeFilter === 'takeaway-orders') {
@@ -3037,8 +3040,10 @@ function OrdersMainInner() {
                   )}
                 </div>
               </motion.button>
+</>) : null}
 
-              {/* Table Booking button */}
+              {foodFeatures.dining ? (<>
+{/* Table Booking button */}
               <motion.button
                 onClick={() => {
                   if (activeFilter === 'table-booking') {
@@ -3068,6 +3073,7 @@ function OrdersMainInner() {
                   )}
                 </div>
               </motion.button>
+</>) : null}
             </div>
           )}
 

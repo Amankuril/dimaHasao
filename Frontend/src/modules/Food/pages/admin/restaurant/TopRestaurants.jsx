@@ -10,6 +10,7 @@ import {
   SelectValue,
 } from "@food/components/ui/select"
 import { TableSkeleton } from "@food/components/ui/loading-skeletons"
+import { useFoodFeatures } from "@/shared/utils/foodFeatures"
 
 const MAX_TOP = 10
 // Remembers the admin's selected zone across refreshes (cleared on logout).
@@ -51,6 +52,7 @@ const getScrollParent = (el) => {
 }
 
 export default function TopRestaurants() {
+  const foodFeatures = useFoodFeatures() // Global admin -> Developer hides switched-off food flows
   const [activeTab, setActiveTab] = useState("delivery") // 'delivery' | 'takeaway'
   const [zones, setZones] = useState([])
   const [selectedZone, setSelectedZone] = useState("")
@@ -396,7 +398,7 @@ export default function TopRestaurants() {
 
           {/* Tabs */}
           <div className="mt-4 inline-flex gap-1 rounded-xl border border-neutral-200 bg-neutral-100 p-1">
-            {tabs.map((t) => {
+            {tabs.filter((t) => t.key !== "takeaway" || foodFeatures.takeaway).map((t) => {
               const Icon = t.icon
               const active = activeTab === t.key
               return (

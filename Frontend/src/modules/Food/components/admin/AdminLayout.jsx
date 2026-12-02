@@ -11,6 +11,7 @@ import {
   getFirstAllowedPath,
   isSubAdmin,
 } from "@food/utils/subAdminPermissions"
+import { foodFeatureForPath, useFoodFeatures } from "@/shared/utils/foodFeatures"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -24,6 +25,7 @@ export default function AdminLayout() {
   const navigate = useNavigate();
   const mainRef = useRef(null);
   const user = getCurrentUser("admin");
+  const foodFeatures = useFoodFeatures();
 
   // Keep SUB_ADMIN permissions in sync (so permission changes apply without re-login)
   useEffect(() => {
@@ -236,6 +238,13 @@ export default function AdminLayout() {
   // after every hook: returning early above them changed the hook count between
   // renders, which React treats as a crash rather than a redirect.
   const latestUser = getCurrentUser("admin") || user
+
+  // Dining / takeaway / multi-order pages switched off in Global admin -> Developer cannot be opened by URL.
+  const blockedFoodFeature = foodFeatureForPath(location.pathname)
+  if (blockedFoodFeature && foodFeatures[blockedFoodFeature] === false) {
+    return <Navigate to="/admin/food" replace />
+  }
+
   if (isSubAdmin(latestUser) && !canAccessPath(latestUser, location.pathname)) {
     const fallback = getFirstAllowedPath(latestUser);
     if (fallback !== location.pathname) {

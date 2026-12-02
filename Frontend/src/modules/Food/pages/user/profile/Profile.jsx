@@ -69,6 +69,7 @@ import {
   performUserLogout,
 } from "@/shared/utils/userSession.js";
 import { resolveProfileBackPath } from "@food/utils/mainTabRoutes";
+import { useFoodFeatures } from "@/shared/utils/foodFeatures"
 
 const debugLog = (...args) => { };
 const debugWarn = (...args) => { };
@@ -106,6 +107,7 @@ function ProfileOptionIcon({ styleKey, icon: Icon }) {
 
 
 export default function Profile() {
+  const foodFeatures = useFoodFeatures()
   const { userProfile, vegMode, setVegMode, vegModeOption, setVegModeOption, getDefaultAddress, addresses, updateUserProfile } =
     useProfile();
   const { openLocationSelector } = useLocationSelector();
@@ -655,6 +657,7 @@ export default function Profile() {
         </div>
 
         {/* Dining Section */}
+        {foodFeatures.dining ? (
         <div className="mb-3">
           <div className="flex items-center gap-2 mb-2 px-1">
             <div className="w-1 h-4 bg-[#0a4d2b] rounded"></div>
@@ -687,6 +690,7 @@ export default function Profile() {
             </motion.div>
           </Link>
         </div>
+        ) : null}
 
         {/* Food Orders Section */}
         <div className="mb-3">

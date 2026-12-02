@@ -26,6 +26,7 @@ import { getMainTabFromPath, isExactMainTabPath, rememberMainTabBeforeProfile, s
 import { registerFoodPageCacheLifecycle } from "@food/utils/foodPageCache"
 import CategoryBrowseKeepAlive from "./CategoryBrowseKeepAlive"
 import { CONSUMER_BRAND_LOGO, logoFallback } from "@/shared/constants/brandLogo";
+import { foodFeatureForPath, useFoodFeatures } from "@/shared/utils/foodFeatures"
 
 let reloadManualLocationFlagCleared = false
 /** Clear sticky manual-location loader flag on F5 before first paint. */
@@ -184,6 +185,14 @@ function LocationSelectorProvider({ children }) {
 function UserLayoutContent() {
   clearManualLocationFlagOnReload()
   const location = useLocation()
+  // Dining / takeaway switched off in Global admin -> Developer: their pages cannot be opened.
+  const foodFeatures = useFoodFeatures()
+  const guardNavigate = useNavigate()
+  const blockedFoodFeature = foodFeatureForPath(location.pathname)
+  const isBlockedPath = Boolean(blockedFoodFeature && foodFeatures[blockedFoodFeature] === false)
+  useEffect(() => {
+    if (isBlockedPath) guardNavigate("/food/user", { replace: true })
+  }, [isBlockedPath, guardNavigate])
   const { location: activeLocation, loading: isGeoLoading } = useGeoLocation()
   const { loading: isProfileLoading } = useProfile()
   const { isOutOfService, loading: isZoneLoading, zoneStatus, zoneId } = useZone(activeLocation)

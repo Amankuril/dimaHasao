@@ -6,9 +6,11 @@ import { ModuleAccordion } from '../components/layout/ModuleAccordion';
 import { MODULE_SECTIONS } from '@/shared/components/app/moduleSections';
 import { motion } from 'framer-motion';
 import { filterTaxiItems, useTaxiFeatures } from '@/modules/Taxi/shared/taxiFeatures';
+import { filterFoodItems, useFoodFeatures } from '@/shared/utils/foodFeatures';
 
 export const MoreScreen = () => {
   const taxiFeatures = useTaxiFeatures();
+  const foodFeatures = useFoodFeatures();
   const { user, logout, showToast } = useBooking();
   const navigate = useNavigate();
   // Module tabs live outside this mount, so they need unprefixed paths.
@@ -202,7 +204,7 @@ export const MoreScreen = () => {
             <ModuleAccordion
               key={section.id}
               section={section}
-              rows={filterTaxiItems(taxiFeatures, section.services)}
+              rows={filterFoodItems(foodFeatures, filterTaxiItems(taxiFeatures, section.services))}
               onNavigate={hostNavigate}
             />
           ))}

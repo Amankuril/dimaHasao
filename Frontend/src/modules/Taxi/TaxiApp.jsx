@@ -187,7 +187,6 @@ const AdminGeneralSettings = lazy(() => import('./modules/admin/pages/settings/G
 const AdminTransportRideSettings = lazy(() => import('./modules/admin/pages/settings/TransportRideSettings'));
 const AdminWalletSettings = lazy(() => import('./modules/admin/pages/settings/WalletSettings'));
 const AdminTipSettings = lazy(() => import('./modules/admin/pages/settings/TipSettings'));
-const AdminFeatureFlags = lazy(() => import('./modules/admin/pages/developer/FeatureFlags'));
 const AdminAppModules = lazy(() => import('./modules/admin/pages/settings/AppModules'));
 const AdminOnboardingScreens = lazy(() => import('./modules/admin/pages/settings/OnboardingScreens'));
 const AdminPaymentGateways = lazy(() => import('./modules/admin/pages/settings/PaymentGateways'));
@@ -1064,7 +1063,6 @@ function TaxiApp() {
                   element={<AdminWalletSettings />}
                 />
                 <Route path="settings/app/tip" element={<AdminTipSettings />} />
-                <Route path="developer/feature-flags" element={<AdminFeatureFlags />} />
                 <Route
                   path="settings/app/country"
                   element={<AdminCountryManagement />}

@@ -29,7 +29,6 @@ import {
   Briefcase,
   Car,
   Bus,
-  Code2,
   ChevronDown,
   ChevronRight,
   Clock,
@@ -163,7 +162,6 @@ const filterSidebarItemsByAccess = (items = [], adminProfile = {}, taxiFeatures 
 
 const filterSidebarSectionsByAccess = (sections = [], adminProfile = {}, taxiFeatures = {}) =>
   sections
-    .filter((section) => !section.developerOnly || adminProfile?.isDeveloper === true)
     .map((section) => ({
       ...section,
       items: filterSidebarItemsByAccess(section.items || [], adminProfile, taxiFeatures),
@@ -817,23 +815,15 @@ const AdminLayout = () => {
           // },
         ],
       },
-      {
-        // Only isDeveloper accounts (scripts/seed-dev-admin.js) see this; the server
-        // refuses everyone else on /admin/developer/* as well.
-        title: 'Developer',
-        developerOnly: true,
-        items: [{ icon: Code2, label: 'Feature flags', path: '/taxi/admin/developer/feature-flags' }],
-      },
     ],
     []
   );
 
   const isAdminChatRoute = pathMatches(location.pathname, '/taxi/admin/chat');
   const taxiFeatures = useTaxiFeatures();
-  // Pages of a switched-off flow (Developer -> Feature flags) cannot be opened by URL either.
+  // Pages of a switched-off flow (Global admin -> Developer) cannot be opened by URL either.
   const blockedAdminFeature = (() => {
     const path = location.pathname || '';
-    if (/\/taxi\/admin\/developer(\/|$)/.test(path)) return adminProfile?.isDeveloper === true ? null : 'developer';
     if (/\/taxi\/admin\/pricing\/(rental-packages|package-pricing)|\/set-price\/packages/.test(path)) {
       return taxiFeatures.rental === false && taxiFeatures.outstation === false ? 'rental' : null;
     }

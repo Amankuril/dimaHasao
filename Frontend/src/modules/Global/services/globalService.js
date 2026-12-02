@@ -41,6 +41,9 @@ const globalService = {
   updateMyProfile: (payload) => request(api.patch('/me', payload)),
 
   getMeta: () => request(api.get('/meta')),
+  // Developer feature flags (isDeveloper accounts only).
+  getFeatureFlags: () => request(api.get('/developer/feature-flags')),
+  updateFeatureFlags: (module, flags) => request(api.put('/developer/feature-flags', { module, flags })),
 
   getAdministrators: () => request(api.get('/administrators')),
   createAdministrator: (payload) => request(api.post('/administrators', payload)),

@@ -13,6 +13,7 @@ const ApiCredentials = L(() => import('./app/admin/pages/ApiCredentials'));
 const LegalDocuments = L(() => import('./app/admin/pages/LegalDocuments'));
 const Support = L(() => import('./app/admin/pages/Support'));
 const Reports = L(() => import('./app/admin/pages/Reports'));
+const DeveloperFlags = L(() => import('./app/admin/pages/DeveloperFlags'));
 
 const Fallback = () => <div className="min-h-screen bg-transparent" aria-hidden="true" />;
 
@@ -35,6 +36,7 @@ export default function GlobalRoutes() {
             <Route path="legal" element={<LegalDocuments />} />
             <Route path="support" element={<Support />} />
             <Route path="reports" element={<Reports />} />
+            <Route path="developer" element={<DeveloperFlags />} />
           </Route>
         </Route>
 

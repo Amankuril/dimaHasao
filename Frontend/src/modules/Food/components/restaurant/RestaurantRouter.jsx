@@ -8,6 +8,7 @@ import Loader from "@food/components/Loader"
 import { OnboardingSkeleton } from "@food/components/ui/loading-skeletons"
 import "./restaurantTheme.css"
 import { toast } from "sonner"
+import { useFoodFeatures } from "@/shared/utils/foodFeatures"
 
 // Lazy Loading Components
 const RestaurantNotifications = lazy(() => import("@food/pages/restaurant/Notifications"))
@@ -47,6 +48,11 @@ const DownloadReport = lazy(() => import("@food/pages/restaurant/DownloadReport"
 const ManageOutlets = lazy(() => import("@food/pages/restaurant/ManageOutlets"))
 const UpdateBankDetails = lazy(() => import("@food/pages/restaurant/UpdateBankDetails"))
 const ZoneSetup = lazy(() => import("@food/pages/restaurant/ZoneSetup"))
+/** Dining switched off in Global admin -> Developer: the reservations page cannot be opened. */
+function DiningGate({ children }) {
+  const { dining } = useFoodFeatures()
+  return dining ? children : <Navigate to="/food/restaurant" replace />
+}
 const DiningReservations = lazy(() => import("@food/pages/restaurant/DiningReservations"))
 
 const Login = lazy(() => import("@food/pages/restaurant/auth/Login"))
@@ -148,7 +154,7 @@ export default function RestaurantRouter() {
           <Route path="download-report" element={<DownloadReport />} />
           <Route path="manage-outlets" element={<ManageOutlets />} />
           <Route path="update-bank-details" element={<UpdateBankDetails />} />
-          <Route path="reservations" element={<DiningReservations />} />
+          <Route path="reservations" element={<DiningGate><DiningReservations /></DiningGate>} />
           <Route path="zone-setup" element={<ZoneSetup />} />
         </Route>
         <Route path="onboarding" element={<RestaurantOnboarding />} />

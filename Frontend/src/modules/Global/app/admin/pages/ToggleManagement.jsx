@@ -22,6 +22,7 @@ import toast from 'react-hot-toast';
 
 import globalService from '../../../services/globalService';
 import { adminAPI } from '@/services/api';
+import { isFoodItemEnabled, useFoodFeatures } from "@/shared/utils/foodFeatures"
 
 const FOOD_TOGGLES = [
   { key: 'cod_enabled', label: 'Global COD', hint: 'Cash on delivery across every food order type.' },
@@ -54,6 +55,7 @@ const Switch = ({ checked, onChange, disabled }) => (
 );
 
 const ToggleManagement = () => {
+  const foodFeatures = useFoodFeatures() // Global admin -> Developer hides switched-off food flows
   const [loading, setLoading] = useState(true);
   const [denied, setDenied] = useState(false);
   const [savingKey, setSavingKey] = useState(null);
@@ -231,7 +233,7 @@ const ToggleManagement = () => {
           </p>
         ) : (
           <div className="divide-y divide-neutral-100">
-            {FOOD_TOGGLES.map(({ key, label, hint }) => (
+            {FOOD_TOGGLES.filter((t) => isFoodItemEnabled(foodFeatures, t)).map(({ key, label, hint }) => (
               <div key={key} className="px-5 py-3.5 flex items-center gap-4">
                 <div className="flex-1 min-w-0">
                   <p className="font-medium text-neutral-900 text-sm">{label}</p>

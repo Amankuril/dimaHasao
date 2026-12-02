@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@food/components/ui/dialog"
 import { Button } from "@food/components/ui/button"
+import { useFoodFeatures } from "@/shared/utils/foodFeatures"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -31,6 +32,7 @@ const persistRestaurantOnlineStatus = (isOnline) => {
 
 
 export default function RestaurantStatus() {
+  const foodFeatures = useFoodFeatures()
   const navigate = useNavigate()
   const location = useLocation()
   const goBack = useRestaurantBackNavigation()
@@ -421,6 +423,7 @@ export default function RestaurantStatus() {
             />
           </div>
 
+          {foodFeatures.takeaway ? (
           <div className="flex items-center justify-between">
             <div className="flex-1">
               <p className="text-base font-bold text-gray-900 mb-1.5">Takeaway status</p>
@@ -437,6 +440,7 @@ export default function RestaurantStatus() {
               className="ml-4 data-[state=unchecked]:bg-gray-300 data-[state=checked]:bg-green-600"
             />
           </div>
+          ) : null}
 
           <p className="text-sm text-gray-700 mb-2">Current delivery slot</p>
           <div className="flex items-center justify-between">

@@ -13,6 +13,7 @@ import { EMAIL_REGEX } from "@/shared/utils/emailValidation"
 import { MobileTimePicker } from "@mui/x-date-pickers/MobileTimePicker"
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider"
 import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns"
+import { useFoodFeatures } from "@/shared/utils/foodFeatures"
 
 const debugLog = (...args) => {}
 const debugWarn = (...args) => { console.warn(...args) }
@@ -222,6 +223,7 @@ const clearAllFilesFromDB = async () => {
 }
 
 export default function AddRestaurant() {
+  const foodFeatures = useFoodFeatures() // Global admin -> Developer hides switched-off food flows
   const navigate = useNavigate()
   const [step, setStep] = useState(1)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -1417,6 +1419,7 @@ export default function AddRestaurant() {
           </div>
         </div>
 
+        {foodFeatures.takeaway ? (
         <div className="flex items-center justify-between p-4 rounded-md border border-neutral-100 bg-neutral-50/50">
           <div className="flex-1">
             <p className="text-sm font-medium text-neutral-900 flex items-center gap-1.5">
@@ -1433,6 +1436,7 @@ export default function AddRestaurant() {
             className="data-[state=unchecked]:bg-neutral-300 data-[state=checked]:bg-green-600"
           />
         </div>
+        ) : null}
       </section>
     </div>
   )

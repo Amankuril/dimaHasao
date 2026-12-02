@@ -43,6 +43,7 @@ import { toast } from "sonner"
 import { showAccountDeletedToast } from "@/shared/utils/customToasts"
 import { firebaseAuth, ensureFirebaseInitialized } from "@food/firebase"
 import BottomNavOrders from "@food/components/restaurant/BottomNavOrders"
+import { filterFoodItems, useFoodFeatures } from "@/shared/utils/foodFeatures"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -341,6 +342,7 @@ function TimePickerWheel({
 }
 
 export default function ExploreMore() {
+  const foodFeatures = useFoodFeatures()
   const navigate = useNavigate()
   const lenisRef = useRef(null)
   const [profileOpen, setProfileOpen] = useState(false)
@@ -792,6 +794,7 @@ export default function ExploreMore() {
   ]
 
   // All sections with their items
+  // Dining Reservations / Takeaway hidden while switched off in Global admin -> Developer.
   const allSections = [
     { title: "Manage outlet", items: manageOutletItems, key: "manage-outlet" },
     { title: "Settings", items: settingsItems, key: "settings" },
@@ -799,6 +802,8 @@ export default function ExploreMore() {
     { title: "Help", items: helpItems, key: "help" },
     { title: "Finance", items: accountingItems, key: "accounting" },
   ]
+    .map((section) => ({ ...section, items: filterFoodItems(foodFeatures, section.items) }))
+    .filter((section) => section.items.length > 0)
 
   // Filter logic
   const getFilteredSections = () => {

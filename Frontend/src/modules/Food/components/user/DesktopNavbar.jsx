@@ -19,12 +19,14 @@ import {
   getCachedUnder250PriceLimit,
   getLandingSettingsPublic,
 } from "@food/utils/foodPageCache"
+import { useFoodFeatures } from '@/shared/utils/foodFeatures'
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
 
 
 export default function DesktopNavbar({ showLogo = true }) {
+  const foodFeatures = useFoodFeatures()
     const location = useLocation()
     const navigate = useNavigate()
     const { location: userLocation, loading: locationLoading } = useLocationHook()
@@ -391,7 +393,8 @@ export default function DesktopNavbar({ showLogo = true }) {
                                 )}
                             </Link>
 
-                            {/* Takeaway Tab */}
+                            {foodFeatures.takeaway ? (<>
+{/* Takeaway Tab */}
                             <Link
                                 to="/food/user/takeaway"
                                 className={`flex flex-col items-center gap-1 px-2 py-1 transition-colors relative group ${isTakeaway
@@ -410,6 +413,7 @@ export default function DesktopNavbar({ showLogo = true }) {
                                     />
                                 )}
                             </Link>
+</>) : null}
 
                             {/* Under 250 Tab */}
                             <Link
@@ -431,7 +435,8 @@ export default function DesktopNavbar({ showLogo = true }) {
                                 )}
                             </Link>
 
-                            {/* Dining Tab */}
+                            {foodFeatures.dining ? (<>
+{/* Dining Tab */}
                             <Link
                                 to="/food/user/dining"
                                 className={`flex flex-col items-center gap-1 px-2 py-1 transition-colors relative group ${isDining
@@ -450,6 +455,7 @@ export default function DesktopNavbar({ showLogo = true }) {
                                     />
                                 )}
                             </Link>
+</>) : null}
 
                             {/* Profile Tab */}
                             <Link

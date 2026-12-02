@@ -12,6 +12,7 @@ import AdminModulesKeepAlive, { AdminKeepAliveSlot } from './AdminModulesKeepAli
 import { isModuleAuthenticated } from '../shared/utils/moduleAuth.js'
 import ModuleShell from '../modules/DimaHasao/components/layout/ModuleShell.jsx'
 import { filterTaxiItems, useTaxiFeatures } from '../modules/Taxi/shared/taxiFeatures.js'
+import { filterFoodItems, useFoodFeatures } from '../shared/utils/foodFeatures.js'
 
 // Lazy load the Food service module (Dima Hasao app)
 const FoodApp = lazy(() => import('../modules/Food/routes'))
@@ -70,18 +71,21 @@ const FOOD_NAV_EXTRAS = [
   { label: 'Cart', icon: 'fa-solid fa-cart-shopping', path: '/food/user/cart' },
 ]
 
-const FoodUserShell = () => (
-  <RequireUserAuth>
-    <ModuleShell
-      title="DIMA FOOD & DINING"
-      subtitle="Authentic tribal delicacies & local eateries"
-      navExtras={FOOD_NAV_EXTRAS}
-      navExtrasTitle="Food & Dining"
-    >
-      <FoodAppWrapper />
-    </ModuleShell>
-  </RequireUserAuth>
-)
+const FoodUserShell = () => {
+  const foodFeatures = useFoodFeatures()
+  return (
+    <RequireUserAuth>
+      <ModuleShell
+        title="DIMA FOOD & DINING"
+        subtitle="Authentic tribal delicacies & local eateries"
+        navExtras={filterFoodItems(foodFeatures, FOOD_NAV_EXTRAS)}
+        navExtrasTitle="Food & Dining"
+      >
+        <FoodAppWrapper />
+      </ModuleShell>
+    </RequireUserAuth>
+  )
+}
 
 /** Taxi's own destinations. "My Rides" stays because /app/bookings shows
     every module's bookings, while this is the ride-only view. */

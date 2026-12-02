@@ -63,6 +63,7 @@ import {
   navSectionLabelClass, navCountClass, navDotClass, railSearchInputClass, railSearchIconClass,
   railSearchClearClass, railEmptyState, RAIL_SCROLLBAR_CSS,
 } from "@/shared/components/admin/adminShell.js"
+import { isFoodItemEnabled, useFoodFeatures } from "@/shared/utils/foodFeatures"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -410,9 +411,18 @@ export default function AdminSidebar({ isOpen = false, onClose, onCollapseChange
   // Do NOT depend on location.pathname — remounting menu on every route break expandable submenus.
   const adminUser = getCurrentUser("admin")
   const permissionSyncKey = `${adminUser?.role || ""}:${JSON.stringify(adminUser?.permissions || {})}`
+  // Dining / multi-order entries hidden while switched off in Global admin -> Developer.
+  const foodFeatures = useFoodFeatures()
   const permissionMenuData = useMemo(() => {
-    return filterSidebarMenuByPermissions(adminSidebarMenu, getCurrentUser("admin"))
-  }, [permissionSyncKey])
+    const dropOff = (items = []) =>
+      items.flatMap((item) => {
+        if (!isFoodItemEnabled(foodFeatures, item)) return []
+        const children = item.items ? { items: dropOff(item.items) } : item.subItems ? { subItems: dropOff(item.subItems) } : null
+        if (children && (children.items || children.subItems).length === 0) return []
+        return [children ? { ...item, ...children } : item]
+      })
+    return dropOff(filterSidebarMenuByPermissions(adminSidebarMenu, getCurrentUser("admin")))
+  }, [permissionSyncKey, foodFeatures]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Filter menu items based on search query
   const filteredMenuData = useMemo(() => {

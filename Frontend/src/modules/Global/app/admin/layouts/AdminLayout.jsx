@@ -9,7 +9,7 @@
  */
 import React, { useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { ShieldCheck, LifeBuoy, BarChart3, UserCog, ScrollText, Palette, Search, LogOut, X, ToggleRight, KeyRound } from 'lucide-react';
+import { ShieldCheck, LifeBuoy, BarChart3, UserCog, ScrollText, Palette, Search, LogOut, X, ToggleRight, KeyRound, Code2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 import AdminModuleSwitcher from '@/shared/components/admin/AdminModuleSwitcher.jsx';
@@ -34,7 +34,19 @@ const MENU_ITEMS = [
     { icon: BarChart3, label: 'Reports', path: `${BASE}/reports` },
 ];
 
+// Shown only to isDeveloper accounts (scripts/seed-dev-admin.js); the server
+// refuses everyone else on /admin/developer/* as well.
+const DEVELOPER_ITEM = { icon: Code2, label: 'Developer: feature flags', path: `${BASE}/developer` };
+const isDeveloperSession = () => {
+    try {
+        return JSON.parse(localStorage.getItem('admin_user') || 'null')?.isDeveloper === true;
+    } catch {
+        return false;
+    }
+};
+
 const AdminLayout = () => {
+    const [menuItemsAll] = useState(() => (isDeveloperSession() ? [...MENU_ITEMS, DEVELOPER_ITEM] : MENU_ITEMS));
     const [isCollapsed, setIsCollapsed] = useState(false);
     const [menuQuery, setMenuQuery] = useState('');
     const location = useLocation();
@@ -42,8 +54,8 @@ const AdminLayout = () => {
 
     const visibleMenuItems = useMemo(() => {
         const query = menuQuery.trim().toLowerCase();
-        if (!query) return MENU_ITEMS;
-        return MENU_ITEMS.filter((item) => item.label.toLowerCase().includes(query));
+        if (!query) return menuItemsAll;
+        return menuItemsAll.filter((item) => item.label.toLowerCase().includes(query));
     }, [menuQuery]);
 
     /**
@@ -51,7 +63,7 @@ const AdminLayout = () => {
      * "Create Package" and not "Packages" as well.
      */
     const activePath = useMemo(() => {
-        const matches = MENU_ITEMS
+        const matches = menuItemsAll
             .filter((item) => location.pathname === item.path || location.pathname.startsWith(`${item.path}/`))
             .sort((a, b) => b.path.length - a.path.length);
         return matches[0]?.path || null;
