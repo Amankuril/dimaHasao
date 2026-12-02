@@ -64,7 +64,8 @@
           ]
         }
       ],
-      "./plugins/withReleaseSigning"
+      "./plugins/withReleaseSigning",
+      "./plugins/withIncomingAlert"
     ],
     "experiments": {
       "typedRoutes": false,
