@@ -1,0 +1,15 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.dimahasao'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.incomingalert"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
