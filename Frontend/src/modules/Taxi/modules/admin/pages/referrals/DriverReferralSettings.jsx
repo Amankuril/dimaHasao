@@ -126,7 +126,7 @@ const normalizeDriverReferralSettings = (data = {}) => {
     milestone_program_enabled: data.milestone_program_enabled ?? false,
     milestone_programs: Array.isArray(data.milestone_programs) && data.milestone_programs.length > 0
       ? data.milestone_programs.map(normalizeMilestone)
-      : [defaultMilestone()],
+      : [],
     reward_features: defaultRewardFeatures.map((feature) =>
       normalizeFeature(
         feature,
@@ -167,6 +167,11 @@ const DriverReferralSettings = () => {
   }, []);
 
   const handleUpdate = async () => {
+    // The server drops unnamed slabs, so say so instead of losing one silently.
+    if (settings.milestone_programs.some((item) => !String(item.name || '').trim())) {
+      toast.error('Give every milestone a name, or remove the empty one');
+      return;
+    }
     setSaving(true);
 
     try {
@@ -240,9 +245,7 @@ const DriverReferralSettings = () => {
     setSettings((current) => ({
       ...current,
       milestone_programs:
-        current.milestone_programs.length === 1
-          ? [defaultMilestone(1)]
-          : current.milestone_programs.filter((_, itemIndex) => itemIndex !== index),
+        current.milestone_programs.filter((_, itemIndex) => itemIndex !== index),
     }));
   };
 

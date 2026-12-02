@@ -741,7 +741,6 @@ const AdminLayout = () => {
               { label: 'Delete request drivers', path: '/taxi/admin/drivers/delete-requests', permission: 'drivers.view' },
               { label: 'Driver needed documents', path: '/taxi/admin/drivers/documents', permission: 'drivers.view' },
               { label: 'Driver bulk upload', path: '/taxi/admin/drivers/bulk-upload', permission: 'drivers.view' },
-              { label: 'Payment methods', path: '/taxi/admin/drivers/payment-methods', permission: 'wallet.view' },
             ],
           },
           {
@@ -749,7 +748,6 @@ const AdminLayout = () => {
             label: 'Referral management',
             subItems: [
               { label: 'Referral dashboard', path: '/taxi/admin/referrals/dashboard', permission: 'referrals.view' },
-              { label: 'User referral settings', path: '/taxi/admin/referrals/user-settings', permission: 'referrals.view' },
               { label: 'Driver referral settings', path: '/taxi/admin/referrals/driver-settings', permission: 'referrals.view' },
             ],
           },

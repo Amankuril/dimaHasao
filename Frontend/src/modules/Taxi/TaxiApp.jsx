@@ -148,11 +148,9 @@ const AdminDriverDocumentForm = lazy(() => import('./modules/admin/pages/drivers
 const AdminDriverBulkUpload = lazy(() => import('./modules/admin/pages/drivers/DriverBulkUpload'));
 const AdminDriverImportCreate = lazy(() => import('./modules/admin/pages/drivers/DriverImportCreate'));
 const AdminDriverAudit = lazy(() => import('./modules/admin/pages/drivers/DriverAudit'));
-const AdminPaymentMethods = lazy(() => import('./modules/admin/pages/drivers/PaymentMethods'));
 const AdminDriverCreate = lazy(() => import('./modules/admin/pages/drivers/CreateDriver'));
 const AdminDriverEdit = lazy(() => import('./modules/admin/pages/drivers/EditDriver'));
 const AdminReferralDashboard = lazy(() => import('./modules/admin/pages/referrals/ReferralDashboard'));
-const AdminUserReferralSettings = lazy(() => import('./modules/admin/pages/referrals/UserReferralSettings'));
 const AdminDriverReferralSettings = lazy(() => import('./modules/admin/pages/referrals/DriverReferralSettings'));
 
 const AdminPromoCodes = lazy(() => import('./modules/admin/pages/promotions/PromoCodes'));
@@ -826,20 +824,12 @@ function TaxiApp() {
                   element={<AdminDriverImportCreate />}
                 />
                 <Route
-                  path="drivers/payment-methods"
-                  element={<AdminPaymentMethods />}
-                />
-                <Route
                   path="drivers/audit/:id"
                   element={<AdminDriverAudit />}
                 />
                 <Route
                   path="referrals/dashboard"
                   element={<AdminReferralDashboard />}
-                />
-                <Route
-                  path="referrals/user-settings"
-                  element={<AdminUserReferralSettings />}
                 />
                 <Route
                   path="referrals/driver-settings"

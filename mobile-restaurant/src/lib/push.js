@@ -74,9 +74,12 @@ export const collectFcmTokenForSignup = collectFcmTokenFast;
 export async function persistModuleFcmToken(_module, { fcmToken } = {}) {
   const token = String(fcmToken || (await getDeviceToken()) || '').trim();
   if (!token) return false;
-  if (localStore.getItem(FCM_TOKEN_KEY) === token) return true;
+  // The server can drop a token on its own (a logout anywhere, a failed send), and a plain
+  // "already saved" cache then never sent it again: re-confirm it at most once a day.
+  if (localStore.getItem(FCM_TOKEN_KEY) === token && Date.now() - Number(localStore.getItem(`${FCM_TOKEN_KEY}_at`) || 0) < 86400000) return true;
   await restaurantAPI.saveFcmToken(token, 'mobile');
   localStore.setItem(FCM_TOKEN_KEY, token);
+  localStore.setItem(`${FCM_TOKEN_KEY}_at`, String(Date.now()));
   return true;
 }
 
@@ -128,11 +131,12 @@ const HOTEL_FCM_TOKEN_KEY = 'fcm_registered_token_hotel';
 async function persistHotelFcmToken(fcmToken) {
   const token = String(fcmToken || (await getDeviceToken()) || '').trim();
   if (!token) return false;
-  if (localStore.getItem(HOTEL_FCM_TOKEN_KEY) === token) return true;
+  if (localStore.getItem(HOTEL_FCM_TOKEN_KEY) === token && Date.now() - Number(localStore.getItem(`${HOTEL_FCM_TOKEN_KEY}_at`) || 0) < 86400000) return true;
   // Lazy: hotel's client pulls in the hotel session, which the restaurant-only paths here never need.
   const { hotelApi } = await import('../hotel/services/api');
   await hotelApi.put('/users/fcm-token', { fcmToken: token, platform: 'app' });
   localStore.setItem(HOTEL_FCM_TOKEN_KEY, token);
+  localStore.setItem(`${HOTEL_FCM_TOKEN_KEY}_at`, String(Date.now()));
   return true;
 }
 // Cleared with the hotel session (AuthContext HOTEL_LOCAL_KEYS), so the next partner saves it again.
