@@ -4,7 +4,8 @@ import {
     removeFirebaseDeviceToken,
     sendTestNotification,
     upsertFirebaseDeviceToken,
-    upsertPendingFirebaseDeviceTokenByPhone
+    upsertPendingFirebaseDeviceTokenByPhone,
+    setPopupCapability
 } from './firebase.service.js';
 import { verifyAccessToken as verifyCoreAccessToken } from '../auth/token.util.js';
 import { verifyAccessToken as verifyTaxiAccessToken } from '../../modules/taxi/services/tokenService.js';
@@ -219,6 +220,8 @@ router.post('/mobile/save', unifiedAuthMiddleware, async (req, res, next) => {
         }
 
         await upsertFirebaseDeviceToken({ ownerType, ownerId, token, platform: 'mobile' });
+        // A build with the incoming-order popup says so (delivery partners only for now).
+        await setPopupCapability({ ownerType, ownerId, token, popup: req.body?.popup === true || req.body?.popup === 'true' });
         logger.info(
             `[FCM Route] /mobile/save success ownerType=${ownerType} ownerId=${ownerId} platform=mobile tokenPreview=${previewToken(token)}`
         );

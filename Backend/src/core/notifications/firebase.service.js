@@ -564,7 +564,7 @@ export const sendPushNotification = async (tokens, payload = {}) => {
 
     const results = await Promise.all(
         uniqueTokens.map(async (token) => {
-            const message = buildMessagePayload(payload, token);
+            const message = payload.__popup ? buildPopupMessage(payload, token) : buildMessagePayload(payload, token);
             try {
                 const response = await fetch(FCM_SEND_URL(projectId), {
                     method: 'POST',
@@ -612,6 +612,41 @@ export const sendPushNotification = async (tokens, payload = {}) => {
     return { successCount, failureCount, results };
 };
 
+/** Owner types whose app can draw its own incoming popup, and where that capability is kept. */
+const POPUP_OWNER_TYPES = new Set(['DELIVERY_PARTNER']);
+
+export const setPopupCapability = async ({ ownerType, ownerId, token, popup }) => {
+    if (!POPUP_OWNER_TYPES.has(ownerType) || !token) return;
+    const model = getOwnerModel(ownerType);
+    if (!model) return;
+    await model
+        .updateOne({ _id: ownerId }, popup ? { $addToSet: { pushPopupTokens: token } } : { $pull: { pushPopupTokens: token } })
+        .catch(() => null);
+};
+
+/*
+ * A pure data message for an app that draws its own incoming popup. No notification block (Android
+ * would draw it before the app runs) and no title/message/body keys in data (expo-notifications
+ * would draw a plain notification from those; it parses "body" as JSON).
+ */
+const buildPopupMessage = (payload = {}, token) => {
+    const data = normalizeDataMap(payload.data || {});
+    delete data.title;
+    delete data.message;
+    delete data.body;
+    const ttlSeconds = Math.max(10, Math.min(120, Number(data.expiresInSeconds) || 60));
+    return {
+        token,
+        data: {
+            ...data,
+            popup: '1',
+            popupTitle: sanitizeString(payload.title || ''),
+            popupText: sanitizeString(payload.body || ''),
+        },
+        android: { priority: 'high', ttl: `${ttlSeconds}s` },
+    };
+};
+
 export const sendNotificationToOwner = async ({ ownerType, ownerId, payload, platform } = {}) => {
     // 💡 Clone the payload to avoid side-effects (e.g. adding multiple prefixes to the same object during broadcasting)
     const enrichedPayload = { ...payload };
@@ -624,7 +659,21 @@ export const sendNotificationToOwner = async ({ ownerType, ownerId, payload, pla
     }
     // No additional prefixes are added
 
-    const tokens = await listOwnerTokens({ ownerType, ownerId, platform });
+    let tokens = await listOwnerTokens({ ownerType, ownerId, platform });
+    // Incoming-request popups: tokens from popup-capable builds get a data-only message instead.
+    if (payload?.popup && POPUP_OWNER_TYPES.has(ownerType) && tokens.length) {
+        const model = getOwnerModel(ownerType);
+        const doc = model ? await model.findById(ownerId).select('pushPopupTokens').lean().catch(() => null) : null;
+        const popupSet = new Set((doc?.pushPopupTokens || []).filter(Boolean));
+        const popupTokens = tokens.filter((t) => popupSet.has(t));
+        if (popupTokens.length) {
+            tokens = tokens.filter((t) => !popupSet.has(t));
+            await sendPushNotification(popupTokens, { ...payload, __popup: true }).catch((err) =>
+                logger.warn(`FCM popup push failed for ${ownerType}:${ownerId}: ${err.message}`),
+            );
+            if (!tokens.length) return { successCount: popupTokens.length, failureCount: 0, results: [] };
+        }
+    }
     if (!tokens.length) {
         logger.warn(`FCM push skipped: no tokens for ${ownerType}:${resolveRoomOwnerId(ownerId)}`);
         return { successCount: 0, failureCount: 0, results: [] };

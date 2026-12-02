@@ -546,14 +546,16 @@ export const logout = async (refreshToken, fcmToken, platform) => {
     const models = [FoodUser, FoodRestaurant, FoodDeliveryPartner, FoodAdmin];
     
     try {
-      await Promise.all(
-        models.map((model) =>
+      await Promise.all([
+        ...models.map((model) =>
           model.updateMany(
             { [field]: fcmToken },
             { $pull: { [field]: fcmToken } },
           ),
         ),
-      );
+        // The incoming-order popup capability goes with the token.
+        FoodDeliveryPartner.updateMany({ pushPopupTokens: fcmToken }, { $pull: { pushPopupTokens: fcmToken } }),
+      ]);
       console.log("[FCM-Logout] Token removed from all collections successfully");
     } catch (err) {
       logger.warn({ err }, "Failed to remove FCM token from all collections during logout");
