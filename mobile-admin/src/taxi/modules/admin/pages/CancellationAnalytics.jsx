@@ -39,8 +39,10 @@ export default function CancellationAnalytics() {
     try {
       setLoading(true);
       const response = await api.get('/admin/cancellation-analytics');
-      if (response.data?.success) {
-        setData(response.data.data);
+      // The taxi client resolves with the body and unwraps `data` already, so
+      // `response.data.success` never existed and the page never stored a result.
+      if (response?.success !== false && response?.data) {
+        setData(response.data);
       }
     } catch (err) {
       toast.error(err?.response?.data?.message || 'Failed to fetch cancellation analytics');

@@ -74,6 +74,15 @@ const UserDetails = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
+  // Request List: the page-size and status selects were not wired to anything.
+  const [pageSize, setPageSize] = useState(15);
+  const [requestPage, setRequestPage] = useState(1);
+  const [statusDraft, setStatusDraft] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const visibleRequests = requests.filter((r) => statusFilter === 'all' || String(r.status).toLowerCase() === statusFilter);
+  const requestPages = Math.max(1, Math.ceil(visibleRequests.length / pageSize));
+  const safeRequestPage = Math.min(requestPage, requestPages);
+  const pagedRequests = visibleRequests.slice((safeRequestPage - 1) * pageSize, safeRequestPage * pageSize);
   const token = localStorage.getItem('adminToken');
   const fetchData = async () => {
     try {
@@ -359,10 +368,17 @@ const UserDetails = () => {
             <Toolbar className="mb-0">
               <Div className="flex-row items-center gap-2">
                 <Span className="text-sm text-slate-500">Show</Span>
-                <Select className={`${INPUT} w-24`}>
-                  <Option>15</Option>
-                  <Option>30</Option>
-                  <Option>50</Option>
+                <Select
+                  value={String(pageSize)}
+                  onChange={(e) => {
+                    setPageSize(Number(e.target.value) || 15);
+                    setRequestPage(1);
+                  }}
+                  className={`${INPUT} w-24`}
+                >
+                  <Option value="15">15</Option>
+                  <Option value="30">30</Option>
+                  <Option value="50">50</Option>
                 </Select>
               </Div>
               <Button onClick={() => setIsFilterOpen(!isFilterOpen)} className={BTN_SECONDARY}>
@@ -374,7 +390,7 @@ const UserDetails = () => {
               <Div className="mt-3 pt-3 border-t border-slate-200 gap-3">
                 <SectionTitle>Filter Requests</SectionTitle>
                 <Field label="Status">
-                  <Select className={INPUT}>
+                  <Select value={statusDraft} onChange={(e) => setStatusDraft(e.target.value)} className={INPUT}>
                     <Option value="all">All Statuses</Option>
                     <Option value="completed">Completed</Option>
                     <Option value="cancelled">Cancelled</Option>
@@ -382,10 +398,25 @@ const UserDetails = () => {
                   </Select>
                 </Field>
                 <Div className="flex-row gap-2">
-                  <Button onClick={() => setIsFilterOpen(false)} className={`${BTN_SECONDARY} flex-1`}>
-                    <Span className={BTN_TEXT_SECONDARY}>Cancel</Span>
+                  <Button
+                    onClick={() => {
+                      setStatusDraft('all');
+                      setStatusFilter('all');
+                      setRequestPage(1);
+                      setIsFilterOpen(false);
+                    }}
+                    className={`${BTN_SECONDARY} flex-1`}
+                  >
+                    <Span className={BTN_TEXT_SECONDARY}>Reset</Span>
                   </Button>
-                  <Button onClick={() => setIsFilterOpen(false)} className={`${BTN_PRIMARY} flex-1`}>
+                  <Button
+                    onClick={() => {
+                      setStatusFilter(statusDraft);
+                      setRequestPage(1);
+                      setIsFilterOpen(false);
+                    }}
+                    className={`${BTN_PRIMARY} flex-1`}
+                  >
                     <Span className={BTN_TEXT_PRIMARY}>Apply</Span>
                   </Button>
                 </Div>
@@ -393,13 +424,13 @@ const UserDetails = () => {
             ) : null}
           </Card>
 
-          {requests.length > 0 ? (
+          {pagedRequests.length > 0 ? (
             <>
               <DataTable cols={REQ_COLS}>
                 <THead cols={REQ_COLS} labels={REQ_LABELS} />
                 <TBody>
-                  {requests.map((r, i) => (
-                    <Row key={i} last={i === requests.length - 1}>
+                  {pagedRequests.map((r, i) => (
+                    <Row key={r.id || i} last={i === pagedRequests.length - 1}>
                       <Cell width={REQ_COLS[0]} numberOfLines={1}>{`#${String(r.id).slice(-8).toUpperCase()}`}</Cell>
                       <Cell width={REQ_COLS[1]}>{r.date}</Cell>
                       <Cell width={REQ_COLS[2]}>{r.user}</Cell>
@@ -417,8 +448,16 @@ const UserDetails = () => {
                   ))}
                 </TBody>
               </DataTable>
-              <Pagination page={1} pages={1} total={requests.length} />
+              <Pagination
+                page={safeRequestPage}
+                pages={requestPages}
+                total={visibleRequests.length}
+                onPrev={() => setRequestPage((p) => Math.max(1, p - 1))}
+                onNext={() => setRequestPage((p) => Math.min(requestPages, p + 1))}
+              />
             </>
+          ) : requests.length > 0 ? (
+            <EmptyState icon={Car} title="No rides match" message="No request has this status. Reset the filter to see all." />
           ) : (
             <EmptyState icon={Car} title="No rides yet" message="This passenger has not requested a ride." />
           )}

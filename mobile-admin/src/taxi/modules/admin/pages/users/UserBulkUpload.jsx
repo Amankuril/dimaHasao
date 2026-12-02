@@ -271,7 +271,7 @@ const UserBulkUpload = () => {
         breadcrumb={[{ label: 'Users' }, { label: 'Bulk Upload' }]}
         actions={
           <>
-            <Button type="button" onClick={() => navigate('/user-import/create')} className={BTN_PRIMARY}>
+            <Button type="button" onClick={() => navigate('/taxi/admin/user-import/create')} className={BTN_PRIMARY}>
               <UiIcon as={UploadCloud} size={16} className="text-white" />
               <Span className={BTN_TEXT_PRIMARY}>Select Files</Span>
             </Button>
@@ -291,7 +291,7 @@ const UserBulkUpload = () => {
           title="No files selected"
           message="Pick a CSV or XLSX of passengers to import. Existing import files appear here with download and re-upload actions."
           actionLabel="Select Files"
-          onAction={() => navigate('/user-import/create')}
+          onAction={() => navigate('/taxi/admin/user-import/create')}
         />
       ) : (
         <Card padded={false}>

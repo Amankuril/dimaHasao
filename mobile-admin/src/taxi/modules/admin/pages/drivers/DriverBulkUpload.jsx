@@ -92,7 +92,7 @@ const DriverBulkUpload = () => {
         breadcrumb={[{ label: 'Drivers' }, { label: 'Bulk upload' }]}
         actions={
           <>
-            <Button type="button" onClick={() => navigate('/taxi/driver-import/create')} className={BTN_PRIMARY}>
+            <Button type="button" onClick={() => navigate('/taxi/admin/driver-import/create')} className={BTN_PRIMARY}>
               <UiIcon as={UploadCloud} size={16} className="text-white" />
               <Span className={BTN_TEXT_PRIMARY}>Select files</Span>
             </Button>
@@ -117,7 +117,7 @@ const DriverBulkUpload = () => {
               title="No files selected"
               message="Use Select files above to create a new upload. Existing import files appear here with download and re-upload actions."
               actionLabel="Select files"
-              onAction={() => navigate('/taxi/driver-import/create')}
+              onAction={() => navigate('/taxi/admin/driver-import/create')}
             />
           ) : (
             <DataTable cols={COLS}>

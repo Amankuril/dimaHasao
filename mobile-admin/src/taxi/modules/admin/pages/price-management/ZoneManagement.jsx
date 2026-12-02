@@ -739,9 +739,14 @@ const ZoneManagement = ({ mode: initialMode = 'list' }) => {
             <ErrorState title="Map could not load" message="Check the Google Maps key, then try again." />
           ) : isLoaded ? (
             <GMap
+              // initialRegion is read once, on mount. Editing, the map mounted before the zone
+              // arrived and stayed on the all-India default; remount it once the shape loads.
+              key={`${id || 'new'}:${polygonCoords.length > 0 || circleCenter ? 'shape' : 'empty'}`}
               ref={mapRef}
               className="w-full h-[400px] rounded-lg"
-              initialRegion={regionFor(polygonCoords.length ? polygonCoords : [mapCenter])}
+              initialRegion={regionFor(
+                polygonCoords.length ? polygonCoords : circleCenter ? [circleCenter] : [mapCenter],
+              )}
               mapType="standard"
               onPress={handleMapPress}
             >

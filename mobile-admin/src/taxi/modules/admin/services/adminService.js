@@ -161,6 +161,10 @@ export const adminService = {
     api.get(`/admin/ongoing-rides?page=${page}&limit=${limit}&tab=${encodeURIComponent(tab)}&search=${encodeURIComponent(search)}`),
   getRideRequests: ({ page = 1, limit = 10, tab = 'all', search = '' } = {}) =>
     api.get(`/admin/ride-requests?page=${page}&limit=${limit}&tab=${encodeURIComponent(tab)}&search=${encodeURIComponent(search)}`),
+  // Trip Requests ⋮ menu: drivers that could take a searching ride, assign one, cancel a ride.
+  getAssignableDrivers: (rideId) => api.get(`/admin/ride-requests/${rideId}/assignable-drivers`),
+  assignRideDriver: (rideId, driverId) => api.post(`/admin/ride-requests/${rideId}/assign`, { driverId }),
+  cancelRideAsAdmin: (rideId, reason = '') => api.post(`/admin/ride-requests/${rideId}/cancel`, { reason }),
   listRideRequests: ({ page = 1, limit = 10, tab = 'all', search = '' } = {}) =>
     api.get(`/admin/ride-requests?page=${page}&limit=${limit}&tab=${encodeURIComponent(tab)}&search=${encodeURIComponent(search)}`),
   getTrips: ({ page = 1, limit = 10, tab = 'all', search = '' } = {}) =>

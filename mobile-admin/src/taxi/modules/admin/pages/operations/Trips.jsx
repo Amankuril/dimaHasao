@@ -4,6 +4,9 @@ import { Filter, MoreVertical, Search, X, Eye, UserPlus, MapPin, XCircle, FileTe
 import { adminService } from '../../services/adminService';
 import { Button, Div, HScroll, Input, Option, Overlay, Select, Span, Icon as UiIcon } from '../../../../../components/web';
 import { printHtml } from '../../../../../lib/files';
+import { useNavigate } from '../../../../../lib/webRouter';
+import { toast } from '../../../../../lib/notify';
+import { window as shimWindow } from '../../../../../lib/webShim';
 import {
   AdminPage,
   PageHeader,
@@ -163,12 +166,13 @@ const handlePrintInvoice = (trip) => {
 
 /* The row's action list. On a phone a dropdown anchored to a scrolling table
  * row gets clipped, so the menu opens as a centred sheet instead. */
-const ActionMenu = ({ row, onViewDetails, onPrintInvoice }) => {
+const ActionMenu = ({ row, onViewDetails, onPrintInvoice, onAssign, onTrack, onCancel }) => {
   const [isOpen, setIsOpen] = useState(false);
   const isCompleted = row.tripStatus === 'COMPLETED';
   const isCancelled = row.tripStatus === 'CANCELLED';
   const isOngoing = row.tripStatus === 'ONGOING' || row.tripStatus === 'ACCEPTED';
-  const hasDriver = row.driverName !== '--';
+  // The API says "Unassigned" (never "--") for a ride without a driver, so Assign was always disabled.
+  const hasDriver = !['--', '', 'unassigned'].includes(String(row.driverName || '').trim().toLowerCase());
   const assignDisabled = isCompleted || isCancelled || isOngoing || hasDriver;
   return (
     <>
@@ -189,15 +193,39 @@ const ActionMenu = ({ row, onViewDetails, onPrintInvoice }) => {
               <UiIcon as={Eye} size={16} className="text-slate-500" />
               <Span className="text-sm font-medium text-slate-700">View Details</Span>
             </Button>
-            <Button disabled={assignDisabled} className={`${MENU_ITEM} ${assignDisabled ? 'opacity-40' : ''}`}>
+            <Button
+              disabled={assignDisabled}
+              onClick={() => {
+                if (assignDisabled) return;
+                setIsOpen(false);
+                onAssign();
+              }}
+              className={`${MENU_ITEM} ${assignDisabled ? 'opacity-40' : ''}`}
+            >
               <UiIcon as={UserPlus} size={16} className="text-slate-500" />
               <Span className="text-sm font-medium text-slate-700">Assign Driver</Span>
             </Button>
-            <Button disabled={!isOngoing} className={`${MENU_ITEM} ${!isOngoing ? 'opacity-40' : ''}`}>
+            <Button
+              disabled={!isOngoing}
+              onClick={() => {
+                if (!isOngoing) return;
+                setIsOpen(false);
+                onTrack();
+              }}
+              className={`${MENU_ITEM} ${!isOngoing ? 'opacity-40' : ''}`}
+            >
               <UiIcon as={MapPin} size={16} className="text-slate-500" />
               <Span className="text-sm font-medium text-slate-700">Track Trip</Span>
             </Button>
-            <Button disabled={isCompleted || isCancelled} className={`${MENU_ITEM} ${isCompleted || isCancelled ? 'opacity-40' : ''}`}>
+            <Button
+              disabled={isCompleted || isCancelled}
+              onClick={() => {
+                if (isCompleted || isCancelled) return;
+                setIsOpen(false);
+                onCancel();
+              }}
+              className={`${MENU_ITEM} ${isCompleted || isCancelled ? 'opacity-40' : ''}`}
+            >
               <UiIcon as={XCircle} size={16} className="text-red-600" />
               <Span className="text-sm font-medium text-red-600">Cancel Trip</Span>
             </Button>
@@ -342,6 +370,56 @@ const Trips = () => {
     setShowFilters(false);
   };
   const activeFilterCount = Object.values(activeFilters).filter(Boolean).length;
+
+  // ⋮ menu actions (they had no handlers).
+  const navigate = useNavigate();
+  const [assignFor, setAssignFor] = useState(null);
+  const [assignDrivers, setAssignDrivers] = useState([]);
+  const [assignNote, setAssignNote] = useState('');
+  const [assignLoading, setAssignLoading] = useState(false);
+  const [assigningId, setAssigningId] = useState('');
+  const openAssign = async (row) => {
+    setAssignFor(row);
+    setAssignDrivers([]);
+    setAssignNote('');
+    setAssignLoading(true);
+    try {
+      const res = await adminService.getAssignableDrivers(row.id);
+      const data = res?.data?.data || res?.data || res || {};
+      setAssignDrivers(Array.isArray(data.drivers) ? data.drivers : []);
+      setAssignNote(data.reason || '');
+    } catch (err) {
+      setAssignNote(err?.message || 'Could not load drivers');
+    } finally {
+      setAssignLoading(false);
+    }
+  };
+  const assignTo = async (driver) => {
+    if (!assignFor || assigningId) return;
+    setAssigningId(driver.id);
+    try {
+      await adminService.assignRideDriver(assignFor.id, driver.id);
+      toast.success(`Assigned to ${driver.name}`);
+      setAssignFor(null);
+      loadRows();
+    } catch (err) {
+      toast.error(err?.message || 'Could not assign this driver');
+    } finally {
+      setAssigningId('');
+    }
+  };
+  const handleCancelTrip = async (row) => {
+    const ok = await shimWindow.confirmAsync(`Cancel trip ${row.requestId}? The rider and driver are told at once.`);
+    if (!ok) return;
+    try {
+      await adminService.cancelRideAsAdmin(row.id);
+      toast.success('Trip cancelled');
+      loadRows();
+    } catch (err) {
+      toast.error(err?.message || 'Could not cancel this trip');
+    }
+  };
+
   return (
     <AdminPage maxWidth={1200}>
       <PageHeader icon={Route} title="Trip Requests" subtitle="Every ride request across the district" breadcrumb={[{ label: 'Operations' }, { label: 'Trip Requests' }]} />
@@ -524,7 +602,14 @@ const Trips = () => {
                     <StatusBadge tone="neutral" label={row.paymentOption ? row.paymentOption.toLowerCase() : 'cash'} />
                   </Cell>
                   <Cell width={COLS[7]} align="center">
-                    <ActionMenu row={row} onViewDetails={() => setSelectedTrip(row)} onPrintInvoice={() => handlePrintInvoice(row)} />
+                    <ActionMenu
+                      row={row}
+                      onViewDetails={() => setSelectedTrip(row)}
+                      onPrintInvoice={() => handlePrintInvoice(row)}
+                      onAssign={() => openAssign(row)}
+                      onTrack={() => navigate('/taxi/admin/ongoing')}
+                      onCancel={() => handleCancelTrip(row)}
+                    />
                   </Cell>
                 </Row>
               ))}
@@ -541,6 +626,42 @@ const Trips = () => {
       )}
 
       <TripDetailsModal trip={selectedTrip} onClose={() => setSelectedTrip(null)} />
+
+      {assignFor ? (
+        <Overlay onClose={() => setAssignFor(null)} className="flex-1 items-center justify-center p-4" onClick={() => setAssignFor(null)}>
+          <Div className="w-full max-w-md bg-white rounded-xl border border-slate-200 p-4" onClick={(e) => e.stopPropagation()}>
+            <Div className="flex-row items-center justify-between mb-3">
+              <Span className="text-base font-semibold text-slate-900">Assign driver · {assignFor.requestId}</Span>
+              <Button onClick={() => setAssignFor(null)} accessibilityLabel="Close" className="w-11 h-11 items-center justify-center">
+                <UiIcon as={X} size={18} className="text-slate-500" />
+              </Button>
+            </Div>
+            {assignLoading ? (
+              <Span className="text-sm text-slate-500 py-6 text-center">Finding online drivers near the pickup…</Span>
+            ) : assignDrivers.length === 0 ? (
+              <Span className="text-sm text-slate-500 py-6 text-center">{assignNote || 'No online driver of this vehicle type is near the pickup right now.'}</Span>
+            ) : (
+              assignDrivers.map((driver) => (
+                <Button
+                  key={driver.id}
+                  onClick={() => assignTo(driver)}
+                  disabled={Boolean(assigningId)}
+                  className={`${MENU_ITEM} border-b border-slate-100`}
+                >
+                  <UiIcon as={UserPlus} size={16} className="text-slate-500" />
+                  <Div className="flex-1 min-w-0">
+                    <Span className="text-sm font-semibold text-slate-800">{driver.name}</Span>
+                    <Span className="text-xs text-slate-500">
+                      {[driver.vehicleType, driver.vehicleNumber, driver.phone].filter(Boolean).join(' · ')}
+                    </Span>
+                  </Div>
+                  <Span className="text-xs font-semibold text-blue-600">{assigningId === driver.id ? 'Assigning…' : 'Assign'}</Span>
+                </Button>
+              ))
+            )}
+          </Div>
+        </Overlay>
+      ) : null}
     </AdminPage>
   );
 };

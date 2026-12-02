@@ -168,7 +168,7 @@ const WithdrawalRequestDrivers = () => {
                     <Button
                       type="button"
                       onClick={() =>
-                        navigate(`/admin/drivers/wallet/withdrawals/${item.driver_id}${item.latest_request_id ? `?requestId=${item.latest_request_id}` : ''}`)
+                        navigate(`/taxi/admin/drivers/wallet/withdrawals/${item.driver_id}${item.latest_request_id ? `?requestId=${item.latest_request_id}` : ''}`)
                       }
                       accessibilityLabel={`View withdrawal details for ${item.driver?.name || 'driver'}`}
                       className="w-11 h-11 rounded-lg items-center justify-center"

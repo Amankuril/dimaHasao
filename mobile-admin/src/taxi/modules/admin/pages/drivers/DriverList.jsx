@@ -76,6 +76,17 @@ const DriverList = ({ mode = 'approved' }) => {
     isSubmitting: false,
   });
   const [drivers, setDrivers] = useState([]);
+  // The vehicle-type filter listed made-up Sedan/SUV/Hatchback; it now lists the admin's own types.
+  const [vehicleTypeOptions, setVehicleTypeOptions] = useState([]);
+  useEffect(() => {
+    adminService
+      .getVehicleTypes()
+      .then((res) => {
+        const data = res?.data?.results || res?.data?.data?.results || res?.results || res?.data || [];
+        setVehicleTypeOptions(Array.isArray(data) ? data.map((v) => ({ id: String(v._id || v.id), name: v.name || 'Vehicle' })) : []);
+      })
+      .catch(() => setVehicleTypeOptions([]));
+  }, []);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [page, setPage] = useState(1);
@@ -94,6 +105,8 @@ const DriverList = ({ mode = 'approved' }) => {
               approve: true,
             }),
         search: String(nextSearch || '').trim(),
+        ...(filters.vehicleType ? { vehicleTypeId: filters.vehicleType } : {}),
+        ...(filters.dateRange ? { dateRange: filters.dateRange } : {}),
       });
       const driversList = responseData.data?.results || [];
       if (responseData.success) {
@@ -148,7 +161,7 @@ const DriverList = ({ mode = 'approved' }) => {
       setPage(1);
     }, 250);
     return () => window.clearTimeout(timeoutId);
-  }, [searchTerm]);
+  }, [searchTerm, filters.vehicleType, filters.dateRange]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     fetchDrivers({
       nextPage: page,
@@ -306,9 +319,11 @@ const DriverList = ({ mode = 'approved' }) => {
                 className={INPUT}
               >
                 <Option value="">All Types</Option>
-                <Option value="sedan">Sedan</Option>
-                <Option value="suv">SUV</Option>
-                <Option value="hatchback">Hatchback</Option>
+                {vehicleTypeOptions.map((v) => (
+                  <Option key={v.id} value={v.id}>
+                    {v.name}
+                  </Option>
+                ))}
               </Select>
             </Field>
           </Div>

@@ -41,11 +41,28 @@ export function toAppPath(to) {
 
 const pathOnly = (href) => href.replace(/[?#].*$/, '');
 
+/*
+ * Back with no history (the screen was opened from the drawer with replace, or
+ * a notification) used to land on homePath() — the Food dashboard — from every
+ * panel. It now goes to the current panel's own home.
+ */
+const PANEL_HOMES = [
+  [/^\/taxi\/admin(\/|$)/, '/taxi/admin/dashboard'],
+  [/^\/hotel\/admin(\/|$)/, '/hotel/admin/dashboard'],
+  [/^\/tours\/admin(\/|$)/, '/tours/admin'],
+  [/^\/global\/admin(\/|$)/, '/global/admin'],
+];
+let currentPath = '';
+export function setCurrentPathForBack(path) {
+  currentPath = String(path || '');
+}
+const backFallback = () => PANEL_HOMES.find(([re]) => re.test(currentPath))?.[1] || homePath();
+
 export function navigateTo(to, options = {}) {
   if (typeof to === 'number') {
     if (to < 0) {
       if (router.canGoBack()) router.back();
-      else router.replace(homePath());
+      else router.replace(backFallback());
     }
     return;
   }
@@ -60,7 +77,14 @@ export function navigateTo(to, options = {}) {
 }
 
 export function useNavigate() {
-  return useCallback((to, options) => navigateTo(to, options), []);
+  const pathname = usePathname();
+  return useCallback(
+    (to, options) => {
+      setCurrentPathForBack(pathname);
+      navigateTo(to, options);
+    },
+    [pathname],
+  );
 }
 
 export function useParams() {

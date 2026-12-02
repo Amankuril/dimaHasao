@@ -1,6 +1,6 @@
 /* Ported from Frontend/src/modules/Taxi/modules/admin/pages/geo/GodsEye.jsx (tools/port.js first pass). */
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { GMap, Heatmap, VehicleMarker } from '../../../../../components/maps';
+import { GMap, Heatmap, VehicleMarker, regionFor } from '../../../../../components/maps';
 import {
   Search,
   Activity,
@@ -429,17 +429,33 @@ const GodsEye = () => {
     },
     [controls.autoFollow],
   );
+  // Drivers with a usable position. A NaN coordinate (or an empty list) handed to
+  // the native Heatmap crashed the map to a white page.
+  const plottedDrivers = filteredDrivers.filter(
+    (d) => Number.isFinite(Number(d.latitude)) && Number.isFinite(Number(d.longitude)) && !(Number(d.latitude) === 0 && Number(d.longitude) === 0),
+  );
+  const driverPoints = plottedDrivers.map((d) => ({ lat: Number(d.latitude), lng: Number(d.longitude) }));
+  // Recenter fits every plotted driver; with none it returns to the district. It used
+  // to do nothing at all when no driver was listed.
   const recenterMap = () => {
-    if (mapRef.current && filteredDrivers.length > 0) {
-      mapRef.current.animateCamera({
-        center: {
-          latitude: Number(filteredDrivers[0].latitude),
-          longitude: Number(filteredDrivers[0].longitude),
-        },
-        zoom: 12,
-      });
-    }
+    if (!mapRef.current) return;
+    mapRef.current.animateToRegion(regionFor(driverPoints.length ? driverPoints : [DISTRICT_CENTER]), 400);
   };
+  // Auto-follow keeps the selected driver (or the whole fleet) in view on every refresh;
+  // before, it only mattered on the next marker tap, so the toggle looked dead.
+  const followKey = controls.autoFollow
+    ? selectedDriver
+      ? `${selectedDriver.latitude},${selectedDriver.longitude}`
+      : driverPoints.map((p) => `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`).join('|')
+    : '';
+  useEffect(() => {
+    if (!controls.autoFollow || !mapRef.current) return;
+    if (selectedDriver && Number.isFinite(Number(selectedDriver.latitude))) {
+      mapRef.current.animateCamera({ center: { latitude: Number(selectedDriver.latitude), longitude: Number(selectedDriver.longitude) } });
+    } else {
+      mapRef.current.animateToRegion(regionFor(driverPoints.length ? driverPoints : [DISTRICT_CENTER]), 400);
+    }
+  }, [followKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const mapCenter =
     filteredDrivers.length > 0 && controls.autoFollow && selectedDriver
       ? {
@@ -663,9 +679,9 @@ const GodsEye = () => {
             showsPointsOfInterest={false}
             onPress={() => setSelectedDriver(null)}
           >
-            {controls.heatmap && (
+            {controls.heatmap && plottedDrivers.length > 0 && (
               <Heatmap
-                points={filteredDrivers.map((d) => ({
+                points={plottedDrivers.map((d) => ({
                   latitude: Number(d.latitude),
                   longitude: Number(d.longitude),
                   weight: 1,
@@ -676,7 +692,7 @@ const GodsEye = () => {
             )}
 
             {!controls.heatmap &&
-              filteredDrivers.map((driver) => (
+              plottedDrivers.map((driver) => (
                 <VehicleMarker
                   key={driver._id || driver.id}
                   coordinate={{

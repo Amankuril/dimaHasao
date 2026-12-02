@@ -784,11 +784,6 @@ const AdminLayoutShell = () => {
                 path: '/taxi/admin/drivers/bulk-upload',
                 permission: 'drivers.view',
               },
-              {
-                label: 'Payment Methods',
-                path: '/taxi/admin/drivers/payment-methods',
-                permission: 'wallet.view',
-              },
             ],
           },
           {
@@ -798,11 +793,6 @@ const AdminLayoutShell = () => {
               {
                 label: 'Referral Dashboard',
                 path: '/taxi/admin/referrals/dashboard',
-                permission: 'referrals.view',
-              },
-              {
-                label: 'User Referral Settings',
-                path: '/taxi/admin/referrals/user-settings',
                 permission: 'referrals.view',
               },
               {
@@ -1164,8 +1154,12 @@ const AdminLayoutShell = () => {
       token,
     });
     socketService.on('new_sos', (data) => {
-      console.log('SOS ALERT RECEIVED:', data);
-      alert(`SOS ALERT: Driver ${data.driver_name} is in trouble!`);
+      // The payload has driverName/riderName (driver_name never existed, so this read "Driver undefined").
+      const who = data?.sourceApp === 'driver'
+        ? `Driver ${data?.driverName || data?.driverPhone || ''}`.trim()
+        : `Rider ${data?.riderName || data?.riderPhone || ''}`.trim();
+      const where = data?.locationLabel || data?.pickupAddress || '';
+      alert(`SOS ALERT: ${who} pressed SOS${data?.tripCode ? ` on trip ${data.tripCode}` : ''}${where ? ` near ${where}` : ''}.`);
     });
     socketService.on('new_driver_registration', (data) => {
       console.log('New driver registration:', data);
