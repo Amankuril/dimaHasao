@@ -4,6 +4,7 @@ import { Stack, usePathname } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { navigateTo } from '../../lib/webRouter';
 import { usePushNotifications } from '../../lib/push';
+import { useIncomingRideActions } from '../../incoming/rideRequestPopup';
 import { getAuthenticatedDriverRole, getCurrentDriver, getLocalDriverToken, getStoredDriverRole } from '../services/registrationService';
 import DriverRideRequestListener from './DriverRideRequestListener';
 import { driver as D } from '../../theme';
@@ -64,6 +65,8 @@ export default function DriverShell() {
   const verifiedApprovalRef = useRef(false);
 
   usePushNotifications(signedIn);
+  // Accept / open from the incoming-request popup shown while the app was closed.
+  useIncomingRideActions(signedIn);
 
   useEffect(() => {
     if (booting) return undefined;

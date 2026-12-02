@@ -5,6 +5,7 @@ import taxiApi from '../driver/api/client';
 import { localStore } from './storage';
 import { navigateTo } from './webRouter';
 import { ensureNotificationChannel } from '../driver/utils/rideRequestAlertSound';
+import { supportsIncomingPopup } from '../incoming/rideRequestPopup';
 
 /*
  * Push for the driver app, standing in for Taxi/shared/push/nativeFcmBridge.js. The token is the device's
@@ -12,7 +13,8 @@ import { ensureNotificationChannel } from '../driver/utils/rideRequestAlertSound
  * call the old wrapper's bridge made with platform "android".
  */
 
-export const FCM_TOKEN_KEY = 'fcm_registered_token_driver';
+// Renamed for the incoming-request popup build, so every phone re-registers once with popup: true.
+export const FCM_TOKEN_KEY = 'fcm_registered_token_driver_popup';
 // The backend addresses its Android notifications to this channel id.
 const CHANNEL_ID = 'default';
 
@@ -58,7 +60,8 @@ export async function persistDriverFcmToken(fcmToken) {
   const token = String(fcmToken || (await getDeviceToken()) || '').trim();
   if (!token) return false;
   if (localStore.getItem(FCM_TOKEN_KEY) === token) return true;
-  await taxiApi.post('/drivers/fcm-token', { token, platform: 'android' });
+  // popup: this build draws its own incoming-request popup, so ride requests come data-only.
+  await taxiApi.post('/drivers/fcm-token', { token, platform: 'android', popup: supportsIncomingPopup() });
   localStore.setItem(FCM_TOKEN_KEY, token);
   return true;
 }

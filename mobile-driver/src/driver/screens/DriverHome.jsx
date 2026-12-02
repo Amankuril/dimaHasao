@@ -31,6 +31,7 @@ import IncomingRideRequest from './IncomingRideRequest';
 import { addLocalDriverNotification, getUnreadDriverNotificationCount, getVisibleDriverNotifications } from '../utils/notificationState';
 import { getScheduledRideCountdown } from '../utils/scheduledRideTime';
 import { playRideRequestAlertSound, stopRideRequestAlertSound } from '../utils/rideRequestAlertSound';
+import { promptIncomingPopupSetup } from '../../incoming/rideRequestPopup';
 import { getCurrentCoords } from '../utils/driverLocation';
 import { compressSelfieForUpload, takeSelfie, uploadImage } from '../utils/driverSelfie';
 import {
@@ -888,6 +889,8 @@ const DriverHome = () => {
           : 'You are online. Waiting for nearby bookings.',
       );
       refreshTodaySummary().catch(() => {});
+      // So requests still reach a closed app: lock-screen popups and battery settings (asks once a day).
+      promptIncomingPopupSetup();
     } catch (error) {
       console.error('[driver-home] goOnline failed', error);
       setIsOnline(false);

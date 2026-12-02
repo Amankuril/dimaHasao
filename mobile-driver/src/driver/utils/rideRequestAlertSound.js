@@ -2,6 +2,7 @@ import { AppState, Platform, Vibration } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import { localStore } from '../../lib/storage';
+import IncomingAlert from '../../../modules/incoming-alert';
 
 /*
  * Web: Taxi/modules/driver/utils/rideRequestAlertSound.js. The same behaviour with native pieces:
@@ -119,7 +120,8 @@ const presentBackgroundNotification = async ({ fare, pickup } = {}) => {
   // With a push token saved, the server's ride-request push already rings on
   // the alarm channel; a second local notification rang over it. This one is
   // only the fallback for a phone the server cannot push to.
-  if (localStore.getItem('fcm_registered_token_driver')) return;
+  // (Key as in lib/push.js FCM_TOKEN_KEY; imported literally to avoid a circular import.)
+  if (localStore.getItem('fcm_registered_token_driver_popup')) return;
   try {
     const perm = await Notifications.getPermissionsAsync();
     if (!perm.granted) return;
@@ -159,6 +161,8 @@ export const playRideRequestAlertSound = (requestInfo) => {
 
 export const stopRideRequestAlertSound = () => {
   shouldKeepPlaying = false;
+  // The native incoming-request popup goes with it (request accepted, rejected, taken or expired).
+  IncomingAlert?.cancelAll?.();
   clearRetryTimeout();
   stopVibrationLoop();
   dismissBackgroundNotification();
