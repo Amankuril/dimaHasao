@@ -165,6 +165,11 @@ export default function DriverIncentives() {
           <SectionLabel>Active quests</SectionLabel>
 
           <View style={{ gap: 12 }}>
+            {milestones.length === 0 ? (
+              <Card style={st.quest}>
+                <Text style={st.questSub}>No milestone programs are running right now. New quests will appear here when the district team starts one.</Text>
+              </Card>
+            ) : null}
             {milestones.map((milestone) => {
               const claimKey = `milestone:${milestone.id}`;
               const progress = progressPercent(milestone.progress?.qualifyingDays, milestone.progress?.targetDays);

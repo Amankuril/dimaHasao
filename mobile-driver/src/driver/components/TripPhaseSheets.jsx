@@ -117,6 +117,20 @@ const GuardError = ({ children }) => (
   <Text style={[{ marginBottom: 12, textAlign: 'center', fontSize: 12, lineHeight: 17, color: DT.dangerInk }, fo(700)]}>{children}</Text>
 );
 
+const CancelRideLink = ({ t }) => (
+  // A driver can drop the ride until the trip starts; after that only support can end it.
+  <Press
+    scale={0.97}
+    disabled={t.isCancellingRide}
+    onPress={t.cancelRideAsDriver}
+    accessibilityRole="button"
+    accessibilityLabel="Cancel ride"
+    style={{ marginTop: 12, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+  >
+    <Text style={[{ fontSize: 14, color: DT.dangerInk }, fo(700)]}>{t.isCancellingRide ? 'Cancelling…' : 'Cancel ride'}</Text>
+  </Press>
+);
+
 function ToPickup({ t }) {
   const { isParcel, tripData, riderDistanceLabel, openTripChat, callContact, pickupContact, pickupDistanceMeters, canMarkArrived, arrivalGuardError, setArrivalGuardError, setLocalArrivedAt, setPhase, publishRideStatus } = t;
   return (
@@ -156,6 +170,7 @@ function ToPickup({ t }) {
           publishRideStatus('arriving');
         }}
       />
+      <CancelRideLink t={t} />
     </Sheet>
   );
 }
@@ -239,6 +254,7 @@ function OtpVerification({ t }) {
         />
         <CtaButton variant="soft" title="Support" style={st.secondary} onPress={openSupportChat} />
       </Row>
+      <CancelRideLink t={t} />
     </Sheet>
   );
 }

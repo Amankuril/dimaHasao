@@ -65,6 +65,15 @@ export async function persistDriverFcmToken(fcmToken) {
 
 export const clearSavedFcmToken = () => localStore.removeItem(FCM_TOKEN_KEY);
 
+/**
+ * Tells the server this phone signed out: the driver goes offline and the phone's push token is detached.
+ * Signing out was local only, so ride requests kept ringing a logged-out phone. Best effort, never blocks sign-out.
+ */
+export async function signOutDriverOnServer() {
+  const token = String(localStore.getItem(FCM_TOKEN_KEY) || '').trim();
+  await withTimeout(taxiApi.post('/drivers/logout', token ? { token } : {}).catch(() => null), 4000, null);
+}
+
 const linkOf = (response) => {
   const request = response?.notification?.request;
   const data = { ...(request?.trigger?.remoteMessage?.data || {}), ...(request?.content?.data || {}) };

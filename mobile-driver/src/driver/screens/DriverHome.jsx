@@ -913,6 +913,9 @@ const DriverHome = () => {
       setIsOnline(false);
       setShowRequest(false);
       setCurrentRequest(null);
+      // A request that was ringing when the driver went offline kept ringing: the socket that would
+      // have closed it is disconnected just below.
+      stopRideRequestAlertSound();
       setStatusMessage('You are offline.');
       socketService.disconnect();
       refreshTodaySummary().catch(() => {});

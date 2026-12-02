@@ -73,6 +73,8 @@ export default function DriverReferral() {
     copyTimer.current = setTimeout(() => setCopied(false), 1800);
   };
 
+  // Off in Taxi admin → Driver referral settings: nothing is paid, so the screen must not promise an amount.
+  const [programEnabled, setProgramEnabled] = useState(null);
   useEffect(() => {
     let active = true;
     const loadDriverReferral = async () => {
@@ -87,6 +89,7 @@ export default function DriverReferral() {
 
         const driver = driverResponse?.data || {};
         const settingsData = settingsResponse?.data || {};
+        setProgramEnabled(settingsData.enabled !== false);
         const hydratedDriverReferral = applyReferralSettingPlaceholders(
           DEFAULT_DRIVER_REFERRAL_COPY,
           settingsData,
@@ -112,6 +115,7 @@ export default function DriverReferral() {
         try {
           const settingsResponse = await getReferralSettingsContent('driver');
           if (!active) return;
+          setProgramEnabled(settingsResponse?.data?.enabled !== false);
           setTranslation({
             language_code: languageCode,
             driver_referral: applyReferralSettingPlaceholders(
@@ -201,6 +205,10 @@ export default function DriverReferral() {
               <Gift size={22} color={DT.accent} />
             </View>
           </View>
+
+          {programEnabled === false ? (
+            <Text style={styles.lang}>Referral rewards are paused right now. Drivers can still join with your code; rewards resume when the district team turns them back on.</Text>
+          ) : null}
 
           <View style={styles.codeBox}>
             <Text style={styles.codeLabel}>Your referral code</Text>

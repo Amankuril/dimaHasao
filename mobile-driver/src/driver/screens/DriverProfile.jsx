@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Location from 'expo-location';
 import {
   BadgePercent,
   Bell,
@@ -29,12 +28,14 @@ import Img from '../../components/Img';
 import { Dialog } from '../../components/kit';
 import { Press } from '../../components/ui';
 import { openExternal } from '../../lib/links';
-import { clearSavedFcmToken } from '../../lib/push';
+import { clearSavedFcmToken, signOutDriverOnServer } from '../../lib/push';
+import { stopRideRequestAlertSound } from '../utils/rideRequestAlertSound';
 import { localStore } from '../../lib/storage';
 import { useNavigate } from '../../lib/webRouter';
 import { outfit as fo, playfair, shadow } from '../../theme';
 import { socketService } from '../api/socket';
 import DriverBottomNav, { NAV_BAR_HEIGHT } from '../components/DriverBottomNav';
+import RouteBookingPicker, { lookupPlaceName } from '../components/RouteBookingPicker';
 import { DT } from '../ui/dt';
 import { Card, SectionLabel } from '../ui/Surface';
 import { useSupportInfo } from '../hooks/useDriverSupportInfo';
@@ -209,7 +210,11 @@ export default function DriverProfile() {
     setLegalModal(LEGAL_CONTENT[type]);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    setIsLogoutOpen(false);
+    stopRideRequestAlertSound();
+    // While the session is still valid: go offline on the server and detach this phone's push token.
+    await signOutDriverOnServer();
     clearDriverAuthState();
     // Native extras: stop the live socket and forget the saved push token so the next login registers again.
     socketService.disconnect();
@@ -241,6 +246,7 @@ export default function DriverProfile() {
 
     return routeBookingPreferences.label || formatRouteBookingLabel(routeBookingPreferences.coordinates);
   }, [routeBookingPreferences.coordinates, routeBookingPreferences.enabled, routeBookingPreferences.label]);
+  const [routeBookingPickerOpen, setRouteBookingPickerOpen] = useState(false);
   const bankDetails = useMemo(() => normalizeBankDetails(driver?.bankDetails), [driver?.bankDetails]);
   const bankDetailsSubtitle = useMemo(() => {
     if (bankDetails.accountHolderName) return bankDetails.accountHolderName;
@@ -279,23 +285,14 @@ export default function DriverProfile() {
       return;
     }
 
+    // Ask where: the picker returns the chosen area (search or current location) with its name.
+    setRouteBookingPickerOpen(true);
+  };
+
+  const saveRouteBookingArea = async ({ coordinates: nextCoordinates, label: nextLabel }) => {
+    setRouteBookingPickerOpen(false);
     setRouteBookingBusy(true);
     setError('');
-
-    let position;
-    try {
-      const permission = await Location.requestForegroundPermissionsAsync();
-      if (!permission.granted) throw new Error('denied');
-      position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-    } catch {
-      setRouteBookingBusy(false);
-      setError('Please allow location permission to enable route booking.');
-      return;
-    }
-
-    const nextCoordinates = [position.coords.longitude, position.coords.latitude];
-    const nextLabel = formatRouteBookingLabel(nextCoordinates);
-
     try {
       const response = await updateDriverProfile({
         routeBooking: {
@@ -318,6 +315,23 @@ export default function DriverProfile() {
       setRouteBookingBusy(false);
     }
   };
+
+  // Bookings saved before the picker are labelled "Selected area 25.1645, 93.0170": show the place name instead.
+  const [resolvedAreaName, setResolvedAreaName] = useState('');
+  useEffect(() => {
+    const coords = routeBookingPreferences.coordinates;
+    if (!routeBookingPreferences.enabled || !Array.isArray(coords) || !/^Selected area/.test(routeBookingPreferences.label || '')) {
+      setResolvedAreaName('');
+      return undefined;
+    }
+    let alive = true;
+    lookupPlaceName(coords).then((name) => {
+      if (alive) setResolvedAreaName(name);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [routeBookingPreferences.coordinates, routeBookingPreferences.enabled, routeBookingPreferences.label]);
 
   const sections = [
     {
@@ -342,7 +356,7 @@ export default function DriverProfile() {
     },
     {
       title: 'Preferences',
-      items: [{ id: 'routeBooking', label: 'My route booking', sub: routeBookingSubtitle, Icon: Route, type: 'toggle' }],
+      items: [{ id: 'routeBooking', label: 'My route booking', sub: resolvedAreaName ? `Near ${resolvedAreaName}` : routeBookingSubtitle, Icon: Route, type: 'toggle' }],
     },
     {
       title: 'Legal & Support',
@@ -529,6 +543,8 @@ export default function DriverProfile() {
           </Press>
         </View>
       </Dialog>
+
+      <RouteBookingPicker visible={routeBookingPickerOpen} onClose={() => setRouteBookingPickerOpen(false)} onPick={saveRouteBookingArea} />
 
       {/* Legal Modal */}
       <Modal visible={Boolean(legalModal)} transparent animationType="slide" onRequestClose={() => setLegalModal(null)} statusBarTranslucent>

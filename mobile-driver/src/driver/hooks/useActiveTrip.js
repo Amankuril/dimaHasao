@@ -52,6 +52,7 @@ export function useActiveTrip() {
   // Was keyed on the route carrying the ride PIN, which drivers are no longer sent.
   const routeHasTripState = Boolean(routeState?.request?.raw || routeState?.request);
   const [isHydratingTrip, setIsHydratingTrip] = useState(!routeRideId || !routeHasTripState);
+  const selfCancellingRef = useRef(false);
   const exitToDriverHome = useCallback((statusMessage = '') => {
       if (routeRideId) {
           clearStoredTripPhase(routeRideId);
@@ -355,6 +356,11 @@ export function useActiveTrip() {
 
       const handleTripClosed = (payload = {}) => {
           if (String(payload.rideId || '') !== String(currentRideId)) {
+              return;
+          }
+          // This driver's own cancel: cancelRideAsDriver leaves the screen itself (the ride-room copy
+          // of this event carries the rider's wording).
+          if (selfCancellingRef.current) {
               return;
           }
 
@@ -758,6 +764,38 @@ export function useActiveTrip() {
       });
   };
 
+  // Drop an accepted ride before the trip starts (on the way to pickup, or waiting there).
+  const [isCancellingRide, setIsCancellingRide] = useState(false);
+  const cancelRideAsDriver = () => {
+      if (!rideId || isCancellingRide) return;
+      Alert.alert(
+          'Cancel this ride?',
+          'The rider will be told to book again. A cancellation fee may be taken from your wallet.',
+          [
+              { text: 'Keep ride', style: 'cancel' },
+              {
+                  text: 'Cancel ride',
+                  style: 'destructive',
+                  onPress: async () => {
+                      setIsCancellingRide(true);
+                      selfCancellingRef.current = true;
+                      try {
+                          await api.post(`/drivers/rides/${rideId}/cancel`, { reason: 'Cancelled by driver before pickup' }, withDriverAuthorization(getLocalDriverToken()));
+                          clearStoredTripPhase(rideId);
+                          clearStoredTripUiState(rideId);
+                          exitToDriverHome('You cancelled the ride.');
+                      } catch (error) {
+                          selfCancellingRef.current = false;
+                          Alert.alert('Could not cancel', error?.response?.data?.message || error?.message || 'Try again.');
+                      } finally {
+                          setIsCancellingRide(false);
+                      }
+                  },
+              },
+          ],
+      );
+  };
+
   const openSupportChat = () => {
       navigate('/taxi/driver/support/chat', {
           state: {
@@ -788,12 +826,28 @@ export function useActiveTrip() {
           })
           : null;
 
-      socketService.emit('ride:status:update', {
+      const emitOverSocket = () => socketService.emit('ride:status:update', {
           rideId,
           status: nextStatus,
           paymentMethod: paymentMode || undefined,
           ...(driverPaymentCollection ? { driverPaymentCollection } : {}),
       });
+
+      // Arrival starts the billed waiting clock. Sent only over the socket, a dropped
+      // connection lost it: the server billed no wait while this screen showed a charge,
+      // and the rider saw a different clock. Send it over REST and take the server's
+      // arrival time, so driver, rider and the bill all count from the same moment.
+      if (nextStatus === 'arriving' || nextStatus === 'accepted') {
+          api.patch(`/rides/${rideId}/status`, { status: nextStatus }, withDriverAuthorization(getLocalDriverToken()))
+              .then((response) => {
+                  const ride = unwrapApiPayload(response) || {};
+                  if (nextStatus === 'arriving' && ride.arrivedAt) setLocalArrivedAt(new Date(ride.arrivedAt).toISOString());
+              })
+              .catch(() => emitOverSocket());
+          return;
+      }
+
+      emitOverSocket();
   };
 
   const completeRideAndExit = async () => {
@@ -1525,6 +1579,8 @@ export function useActiveTrip() {
 
   return {
       navigate,
+      cancelRideAsDriver,
+      isCancellingRide,
       phase,
       setPhase,
       isParcel,
