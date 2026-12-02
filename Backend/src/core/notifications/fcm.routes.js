@@ -166,9 +166,12 @@ router.post('/save', unifiedAuthMiddleware, async (req, res, next) => {
             logger.warn('[FCM Route] /save rejected because auth context could not be resolved');
             return sendError(res, 401, 'Authentication required');
         }
-        if (platform !== 'web') {
+        // The delivery app posts { platform: 'android' } here; that is a phone token, so store it
+        // as mobile instead of refusing it (it was refused, so riders never got order pushes).
+        const isPhone = ['android', 'ios', 'mobile', 'app'].includes(platform.toLowerCase());
+        if (platform !== 'web' && !isPhone) {
             logger.warn(`[FCM Route] /save rejected due to invalid platform=${platform || '<missing>'}`);
-            return sendError(res, 400, 'platform must be "web" for this endpoint');
+            return sendError(res, 400, 'platform must be "web" or a phone platform');
         }
         const tokenError = validateToken(token);
         if (tokenError) {
@@ -176,9 +179,9 @@ router.post('/save', unifiedAuthMiddleware, async (req, res, next) => {
             return sendError(res, 400, tokenError);
         }
 
-        await upsertFirebaseDeviceToken({ ownerType, ownerId, token, platform: 'web' });
+        await upsertFirebaseDeviceToken({ ownerType, ownerId, token, platform: isPhone ? 'mobile' : 'web' });
         logger.info(
-            `[FCM Route] /save success ownerType=${ownerType} ownerId=${ownerId} platform=web tokenPreview=${previewToken(token)}`
+            `[FCM Route] /save success ownerType=${ownerType} ownerId=${ownerId} platform=${isPhone ? 'mobile' : 'web'} tokenPreview=${previewToken(token)}`
         );
         return res.status(200).json({
             success: true,
@@ -203,9 +206,11 @@ router.post('/mobile/save', unifiedAuthMiddleware, async (req, res, next) => {
             return sendError(res, 401, 'Authentication required');
         }
 
-        if (req.body?.platform !== undefined) {
-            logger.warn(`[FCM Route] /mobile/save rejected because platform was provided (${String(req.body?.platform)})`);
-            return sendError(res, 400, 'platform is not allowed on this endpoint');
+        // The installed apps send { token, platform: 'mobile' } here. Rejecting any platform
+        // meant no app ever saved a token after sign-in, so broadcasts and order pushes
+        // reached only phones whose token rode along with the OTP login. Only "web" is wrong here.
+        if (String(req.body?.platform || '').trim().toLowerCase() === 'web') {
+            return sendError(res, 400, 'Use /fcm-tokens/save for a web token');
         }
         const tokenError = validateToken(token);
         if (tokenError) {

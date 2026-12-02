@@ -252,6 +252,28 @@ export async function updateDispatchSettings(dispatchMode, adminId) {
   return getDispatchSettings();
 }
 
+const pushOrderOfferToPartners = async (order, partners = []) => {
+  const orderRef = order.order_id || order._id.toString();
+  await Promise.all(
+    partners.map((p) =>
+      notifyOwnerSafely(
+        { ownerType: 'DELIVERY_PARTNER', ownerId: p.partnerId },
+        {
+          title: 'New order nearby',
+          body: `Order #${orderRef}${Number.isFinite(Number(p.distanceKm)) ? ` · ${Number(p.distanceKm).toFixed(1)} km to pickup` : ''}. Accept it in the app.`,
+          channelId: 'delivery_orders_v2',
+          data: {
+            type: 'new_order',
+            link: '/food/delivery/orders',
+            orderId: orderRef,
+            orderMongoId: order._id.toString(),
+          },
+        },
+      ).catch((err) => logger.warn(`Push notification failed for partner ${p.partnerId}: ${err.message}`)),
+    ),
+  );
+};
+
 export async function tryAutoAssign(orderId, options = {}) {
   const attempt = options.attempt || 1;
   const lockTimeout = 55000; // 55 seconds lock interval
@@ -434,27 +456,12 @@ export async function tryAutoAssign(orderId, options = {}) {
         }
       }
 
-      if (lead) {
-        try {
-          await notifyOwnerSafely(
-            { ownerType: 'DELIVERY_PARTNER', ownerId: lead.partnerId },
-            {
-              title: 'New order assigned!',
-              body: `You have 60 seconds to accept Order #${order.order_id || order._id}.`,
-              channelId: 'delivery_orders_v2',
-              data: {
-                type: 'new_order',
-                link: '/food/delivery/orders',
-                orderId: order.order_id || order._id.toString(),
-                orderMongoId: order._id.toString(),
-              },
-            },
-          );
-        } catch (err) {
-          logger.warn(`Push notification failed for partner ${lead.partnerId}: ${err.message}`);
-        }
-      }
     }
+
+    // Push every rider the order is offered to. Only the closest ("lead") rider was pushed;
+    // the rest of the batch, and everyone in the phase-2 broadcast, got a socket event only,
+    // which a phone with the app in the background never sees.
+    await pushOrderOfferToPartners(order, isPhase2 ? eligible : phase1Batch);
 
     const partnersToRecord = isPhase2 ? eligible : phase1Batch;
     const offeredToEntries = partnersToRecord.map(p => ({

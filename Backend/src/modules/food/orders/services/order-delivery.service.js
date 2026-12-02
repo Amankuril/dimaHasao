@@ -1026,6 +1026,11 @@ export async function confirmPickupDelivery(orderId, deliveryPartnerId, billImag
     throw new ForbiddenError('Not your order');
   }
 
+  // The bill photo is the proof of pickup; the app let the rider slide past it without one.
+  if (!String(billImageUrl || '').trim()) {
+    throw new ValidationError('Upload a photo of the bill before marking the order picked up.');
+  }
+
   const from = order.orderStatus;
   const nextStatus = 'picked_up';
   if (!isStatusAdvance(from, nextStatus)) {
