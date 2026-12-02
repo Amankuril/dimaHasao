@@ -706,8 +706,23 @@ export default function AdminSidebar({ isOpen = false, onClose, onCollapseChange
       >
         {/* Header with Logo */}
         <Div className="shrink-0 px-3 py-3 border-b border-neutral-800/60 bg-neutral-900">
+          {/* Collapsed (w-20): logo and the expand chevron stack in the column. The chevron
+              used to sit absolute at -right-3, outside the overflow-hidden panel, so it was
+              clipped away and there was no way to expand the sidebar again. */}
+          {isCollapsed ? (
+            <Div className="items-center mb-3 gap-2">
+              <Img src={DEFAULT_BRAND_LOGO} alt="Dima Hasao" className="h-12 w-12" contentFit="contain" />
+              <Button
+                onClick={toggleCollapse}
+                className="h-9 w-9 items-center justify-center rounded-lg border border-neutral-700 bg-neutral-800"
+                accessibilityLabel="Expand sidebar"
+              >
+                <UiIcon as={ChevronRight} className="w-5 h-5 text-white" />
+              </Button>
+            </Div>
+          ) : (
           <Div className="relative flex items-center mb-3 min-h-[80px]">
-            <Img src={DEFAULT_BRAND_LOGO} alt="Dima Hasao" className={isCollapsed ? 'h-14 w-14' : 'h-20 w-20'} contentFit="contain" />
+            <Img src={DEFAULT_BRAND_LOGO} alt="Dima Hasao" className="h-20 w-20" contentFit="contain" />
             {!isCollapsed && (
               <Div className="absolute inset-0 flex flex-col items-center justify-center" pointerEvents="none">
                 <H3 className="text-[15px] font-extrabold leading-tight text-white tracking-tight">Dima Hasao</H3>
@@ -717,21 +732,16 @@ export default function AdminSidebar({ isOpen = false, onClose, onCollapseChange
                 </Div>
               </Div>
             )}
-            <Div className={cn('flex items-center gap-2 shrink-0 absolute top-0 bottom-0 z-[60]', isCollapsed ? '-right-3' : 'right-0')}>
-              <Button onClick={toggleCollapse} className="p-1.5 rounded-lg" accessibilityLabel={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
-                {isCollapsed ? (
-                  <UiIcon as={ChevronRight} className="w-4 h-4 text-neutral-300" />
-                ) : (
-                  <UiIcon as={ChevronLeft} className="w-4 h-4 text-neutral-300" />
-                )}
+            <Div className="flex-row items-center gap-2 shrink-0 absolute top-0 bottom-0 right-0 z-[60]">
+              <Button onClick={toggleCollapse} className="p-1.5 rounded-lg" accessibilityLabel="Collapse sidebar">
+                <UiIcon as={ChevronLeft} className="w-4 h-4 text-neutral-300" />
               </Button>
-              {!isCollapsed && (
-                <Button onClick={onClose} className="p-1" accessibilityLabel="Close menu">
-                  <UiIcon as={X} className="w-5 h-5 text-neutral-300" />
-                </Button>
-              )}
+              <Button onClick={onClose} className="p-1" accessibilityLabel="Close menu">
+                <UiIcon as={X} className="w-5 h-5 text-neutral-300" />
+              </Button>
             </Div>
           </Div>
+          )}
 
           {/* Admin Panel Label */}
           {!isCollapsed && (
@@ -787,8 +797,9 @@ export default function AdminSidebar({ isOpen = false, onClose, onCollapseChange
               if (item.type === 'section') {
                 return (
                   <Div key={item.label || index} className={cn(index > 0 ? 'mt-4 pt-4 border-t border-neutral-800/60' : '')}>
-                    <Div className="px-3 py-2 mb-2 flex items-center justify-between">
-                      <Span className="text-neutral-400 font-bold text-sm uppercase tracking-wider text-left">{item.label}</Span>
+                    <Div className={cn('py-2 mb-2 flex-row items-center', isCollapsed ? 'justify-center' : 'px-3 justify-between')}>
+                      {/* At w-20 the title wrapped one letter-pair per line; the divider marks the section. */}
+                      {!isCollapsed && <Span className="text-neutral-400 font-bold text-sm uppercase tracking-wider text-left">{item.label}</Span>}
                       {item.items.some((subItem) => {
                         const count = getBadgeCount(subItem.label, subItem.path);
                         if (count > 0) return true;
