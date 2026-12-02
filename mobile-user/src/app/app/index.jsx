@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Image from '../../components/Img';
-import { Redirect, router, useFocusEffect } from 'expo-router';
+import { Redirect, router, useFocusEffect, usePathname } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { fetchFestivals } from '../../api/dh/festivalApi';
 import useNotificationInbox from '../../food/hooks/useNotificationInbox';
@@ -115,8 +115,16 @@ export default function HomeScreen() {
   const lastBack = useRef(0);
 
   // Root screen: the wrapper asked before leaving the app.
+  // Only on the home screen itself. This screen stays mounted under every page
+  // opened from it, and if its listener outlived the focus change it swallowed
+  // the phone's back button there (asked to exit instead of going back, #125).
+  const pathname = usePathname();
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
   useFocusEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      const here = String(pathnameRef.current || '').replace(/\/+$/, '');
+      if (here !== '/app' && here !== '') return false;
       if (Date.now() - lastBack.current < 400) return true;
       lastBack.current = Date.now();
       confirm('Exit App', 'Are you sure you want to exit?', { confirmText: 'Exit', cancelText: 'Cancel' }).then((ok) => ok && BackHandler.exitApp());

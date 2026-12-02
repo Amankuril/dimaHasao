@@ -70,7 +70,7 @@ export function NotificationsDrawer() {
   const { isNotificationsOpen, setIsNotificationsOpen } = useBooking();
   // The drawer listed three hardcoded notices ("Falcon Festival 2026 announced",
   // "2 hrs ago"). It now reads the account's real inbox.
-  const { items, loading, markAsRead } = useNotificationInbox('user', { limit: 30, enabled: isNotificationsOpen });
+  const { items, loading, markAsRead, refresh } = useNotificationInbox('user', { limit: 30, enabled: isNotificationsOpen });
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const panelWidth = Math.min(320, width * 0.85);
@@ -81,6 +81,8 @@ export function NotificationsDrawer() {
 
   useEffect(() => {
     if (isNotificationsOpen) {
+      // Always the latest when opened, not the 60-second cache.
+      refresh();
       setMounted(true);
       x.setValue(panelWidth);
       Animated.parallel([

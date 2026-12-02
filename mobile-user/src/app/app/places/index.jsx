@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useBooking } from '../../../context/BookingContext';
 import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
@@ -26,16 +27,26 @@ const FILTER_CHIPS = [
 export default function TouristPlacesList() {
   const insets = useSafeAreaInsets();
   const [activeFilter, setActiveFilter] = useState('all');
-  const [searchFilter, setSearchFilter] = useState('');
-  const [showSearchInput, setShowSearchInput] = useState(false);
+  // The home screen's search box (typed or spoken) lands here; it was ignored,
+  // so searching from home "did nothing" (#122, #123).
+  const { searchQuery } = useBooking();
+  const [searchFilter, setSearchFilter] = useState(() => searchQuery || '');
+  const [showSearchInput, setShowSearchInput] = useState(() => Boolean(searchQuery));
+  useEffect(() => {
+    if (searchQuery) {
+      setSearchFilter(searchQuery);
+      setShowSearchInput(true);
+    }
+  }, [searchQuery]);
 
   const { data: places = [], isPending: loading, error, refetch, isRefetching } = useQuery({ queryKey: ['destinations'], queryFn: () => fetchDestinations() });
   const loadError = error ? error?.response?.data?.message || 'Could not load places. Please try again.' : '';
 
-  const needle = searchFilter.toLowerCase();
+  const needle = searchFilter.trim().toLowerCase();
   const filteredPlaces = places.filter((place) => {
+    // A place without a location or description threw here and broke the search.
     const matchesSearch =
-      place.name.toLowerCase().includes(needle) || place.location.toLowerCase().includes(needle) || place.description.toLowerCase().includes(needle);
+      !needle || [place.name, place.location, place.description, place.subtitle, place.category].some((v) => String(v || '').toLowerCase().includes(needle));
     return matchesSearch && (activeFilter === 'all' || place.category === activeFilter);
   });
 

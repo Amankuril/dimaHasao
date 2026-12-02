@@ -9,7 +9,9 @@ import { Dialog } from '../kit';
 import { StripeBorder } from './Header';
 import { useBooking } from '../../context/BookingContext';
 import { useVoiceSearch } from '../../lib/voiceSearch';
-import { PLACES_DATA, WHY_VISIT_DATA } from '../../data/dh/tourismData';
+import { WHY_VISIT_DATA } from '../../data/dh/tourismData';
+import { useQuery } from '@tanstack/react-query';
+import { fetchDestinations } from '../../api/dh/toursApi';
 import { openExternal } from '../../lib/links';
 import { telHref, useContactSettings } from '../../lib/contacts';
 import { Button, IconButton, SectionHeader, fa } from '../ds';
@@ -35,9 +37,12 @@ export function SearchBar() {
     voice.toggle();
   };
 
+  // The published places (same cache as the places page). This suggested from a
+  // built-in list whose ids did not exist, so a tap opened "not available".
+  const { data: places = [] } = useQuery({ queryKey: ['destinations'], queryFn: () => fetchDestinations() });
   const q = searchQuery.trim().toLowerCase();
   const suggestions = q
-    ? PLACES_DATA.filter((p) => p.name.toLowerCase().includes(q) || p.location.toLowerCase().includes(q) || p.subtitle.toLowerCase().includes(q))
+    ? places.filter((p) => [p.name, p.location, p.subtitle].some((v) => String(v || '').toLowerCase().includes(q))).slice(0, 6)
     : [];
 
   return (

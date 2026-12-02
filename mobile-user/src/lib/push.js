@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { authAPI } from '../api/food';
 import { localStore } from './storage';
 import { navigateTo } from './webRouter';
+import { dispatchNotificationInboxRefresh } from '../food/hooks/useNotificationInbox';
 
 /*
  * Push registration. The web app registers an FCM token after login and saves
@@ -70,9 +71,17 @@ export function usePushNotifications(isSignedIn) {
       const link = linkOf(response);
       if (link) navigateTo(link);
     });
+    // The bell and drawer read a cached inbox (60 s); nothing refreshed it when a
+    // notification arrived or the app came back, so they stayed stale (#124).
+    const receivedSub = Notifications.addNotificationReceivedListener(() => dispatchNotificationInboxRefresh());
+    const appStateSub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') dispatchNotificationInboxRefresh();
+    });
     return () => {
       tokenSub.remove();
       tapSub.remove();
+      receivedSub.remove();
+      appStateSub.remove();
     };
   }, [isSignedIn]);
 }
