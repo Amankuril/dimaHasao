@@ -51,6 +51,7 @@ import {
 } from '../../../../../admin/ui';
 import { Button, Div, Img, Input, Label, Option, Select, Span, Textarea, Icon as UiIcon } from '../../../../../components/web';
 import { window } from '../../../../../lib/webShim';
+import { filterTaxiOptions, useTaxiFeatures } from '../../../../lib/taxiFeatures';
 const VEHICLE_COLS = [210, 140, 130, 120, 100];
 const VEHICLE_LABELS = ['Vehicle', 'Transport', 'Dispatch', 'Active', 'Actions'];
 const iconMap = {
@@ -384,6 +385,7 @@ const VehicleMultiSelect = ({ label, options, value, onChange, placeholder = 'Se
   );
 };
 const VehicleType = ({ mode: propMode }) => {
+  const taxiFeatures = useTaxiFeatures(); // Developer -> Feature Flags hides switched-off flows' options
   const navigate = useNavigate();
   const { id } = useParams();
   const isEditor = propMode === 'create' || propMode === 'edit';
@@ -749,7 +751,7 @@ const VehicleType = ({ mode: propMode }) => {
               className={INPUT}
             >
               <Option value="">Select transport type</Option>
-              {transportTypeOptions.map((t) => (
+              {filterTaxiOptions(taxiFeatures, transportTypeOptions).map((t) => (
                 <Option key={t.id || t._id || t.name} value={t.name}>
                   {t.display_name}
                 </Option>

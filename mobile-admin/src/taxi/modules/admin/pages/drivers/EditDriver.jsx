@@ -23,6 +23,7 @@ import {
   BTN_TEXT_SECONDARY,
 } from '../../../../../admin/ui';
 import { API_BASE_URL } from '../../../../shared/api/runtimeConfig';
+import { filterTaxiOptions, useTaxiFeatures } from '../../../../lib/taxiFeatures';
 const serviceCategoryOptions = [
   {
     value: 'taxi',
@@ -90,6 +91,7 @@ const normalizeServiceCategories = (value, fallback = 'taxi') => {
 const getVehicleTypeId = (item = {}) => String(item?._id || item?.id || '');
 const getVehicleTypeLabel = (item = {}) => item?.vehicle_type || item?.name || item?.type || 'Vehicle';
 const EditDriver = () => {
+  const taxiFeatures = useTaxiFeatures(); // Developer -> Feature Flags hides switched-off flows' options
   const navigate = useNavigate();
   const location = useLocation();
   const { id } = useParams();
@@ -488,7 +490,7 @@ const EditDriver = () => {
 
             <Field label="Service categories" hint="Matches the service selection used during driver onboarding." className={`w-full px-1.5 ${tablet ? 'mb-4' : ''}`}>
               <Div className="flex-row flex-wrap gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                {serviceCategoryOptions.map((option) => {
+                {filterTaxiOptions(taxiFeatures, serviceCategoryOptions).map((option) => {
                   const selected = formData.serviceCategories.includes(option.value);
                   return (
                     <Button

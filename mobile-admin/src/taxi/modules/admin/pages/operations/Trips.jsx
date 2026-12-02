@@ -27,6 +27,7 @@ import {
   BTN_TEXT_PRIMARY,
   BTN_TEXT_SECONDARY,
 } from '../../../../../admin/ui';
+import { filterTaxiOptions, useTaxiFeatures } from '../../../../lib/taxiFeatures';
 
 const TAB_SET = ['All', 'Completed', 'Cancelled', 'Upcoming', 'On Trip'];
 const COLS = [120, 140, 150, 150, 120, 120, 110, 56];
@@ -218,6 +219,7 @@ const ActionMenu = ({ row, onViewDetails, onPrintInvoice }) => {
   );
 };
 const Trips = () => {
+  const taxiFeatures = useTaxiFeatures(); // Developer -> Feature Flags hides switched-off flows' options
   const [selectedTrip, setSelectedTrip] = useState(null);
   const [activeTab, setActiveTab] = useState('All');
   const [searchInput, setSearchInput] = useState('');
@@ -403,7 +405,7 @@ const Trips = () => {
                 <Option value="taxi">Taxi</Option>
                 <Option value="auto">Auto</Option>
                 <Option value="bike">Bike</Option>
-                <Option value="bus">Bus</Option>
+                {taxiFeatures.bus ? <Option value="bus">Bus</Option> : null}
               </Select>
             </Field>
 

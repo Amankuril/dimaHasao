@@ -32,6 +32,7 @@ import {
 import { Button, Div, Img, Input, Option, Select, Span, Textarea, Icon as UiIcon } from '../../../../../components/web';
 import { Switch } from '../../../../../components/shadcn';
 import { window } from '../../../../../lib/webShim';
+import { useTaxiFeatures } from '../../../../lib/taxiFeatures';
 const LIST_COLS = [150, 130, 130, 80, 90, 100];
 const AppModules = ({ mode: propMode }) => {
   const navigate = useNavigate();
@@ -54,6 +55,7 @@ const AppModules = ({ mode: propMode }) => {
     active: '',
   });
   const { transportTypes } = useTaxiTransportTypes();
+  const taxiFeatures = useTaxiFeatures();
   const { tablet } = useLayoutWidth();
   const [formData, setFormData] = useState({
     name: '',
@@ -253,9 +255,10 @@ const AppModules = ({ mode: propMode }) => {
                   <Select value={filters.service_type} onChange={(e) => updateFilter('service_type', e.target.value)} className={INPUT}>
                     <Option value="">All services</Option>
                     <Option value="normal">Normal</Option>
-                    <Option value="outstation">Outstation</Option>
-                    <Option value="pooling">Pooling</Option>
-                    <Option value="bus">Bus</Option>
+                    {taxiFeatures.outstation ? <Option value="outstation">Outstation</Option> : null}
+                    {taxiFeatures.pooling ? <Option value="pooling">Pooling</Option> : null}
+                    {taxiFeatures.bus ? <Option value="bus">Bus</Option> : null}
+                    {taxiFeatures.rental ? <Option value="rental">Rental</Option> : null}
                   </Select>
                 </Field>
                 <Field label="Transport type" className="flex-1">
@@ -397,9 +400,10 @@ const AppModules = ({ mode: propMode }) => {
             <Select name="service_type" value={formData.service_type} onChange={handleInputChange} className={INPUT}>
               <Option value="">Choose module service</Option>
               <Option value="normal">Normal</Option>
-              <Option value="outstation">Outstation</Option>
-              <Option value="pooling">Pooling</Option>
-              <Option value="bus">Bus</Option>
+              {taxiFeatures.outstation ? <Option value="outstation">Outstation</Option> : null}
+              {taxiFeatures.pooling ? <Option value="pooling">Pooling</Option> : null}
+              {taxiFeatures.bus ? <Option value="bus">Bus</Option> : null}
+              {taxiFeatures.rental ? <Option value="rental">Rental</Option> : null}
             </Select>
           </Field>,
         )}

@@ -55,6 +55,7 @@ import {
 } from '../../../../../admin/ui';
 import { Circle, Line, Path, Svg } from 'react-native-svg';
 import { window } from '../../../../../lib/webShim';
+import { filterTaxiOptions, useTaxiFeatures } from '../../../../lib/taxiFeatures';
 const RIDER_TYPES = [
   {
     value: '',
@@ -177,6 +178,7 @@ const DatePickerField = ({ label, value, onChange }) => (
   </Field>
 );
 const AdminEarnings = () => {
+  const taxiFeatures = useTaxiFeatures(); // Developer -> Feature Flags hides switched-off flows' options
   const [filters, setFilters] = useState(emptyFilters);
   const [pendingFilters, setPendingFilters] = useState(emptyFilters);
   const [limit, setLimit] = useState(10);
@@ -484,7 +486,7 @@ const AdminEarnings = () => {
 
           <Field label="Rider type">
             <Select value={pendingFilters.riderType} onChange={(e) => updatePendingFilter('riderType', e.target.value)} className={INPUT}>
-              {RIDER_TYPES.map((t) => (
+              {filterTaxiOptions(taxiFeatures, RIDER_TYPES).map((t) => (
                 <Option key={t.value} value={t.value}>
                   {t.label}
                 </Option>

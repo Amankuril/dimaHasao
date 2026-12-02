@@ -50,7 +50,9 @@ import {
 import { Circle, Line, Path, Svg } from 'react-native-svg';
 import { window } from '../../../../../lib/webShim';
 import { saveTextFile } from '../../../../../lib/files';
+import { filterTaxiOptions, useTaxiFeatures } from '../../../../lib/taxiFeatures';
 const Admins = () => {
+  const taxiFeatures = useTaxiFeatures(); // Developer -> Feature Flags hides switched-off flows' options
   const navigate = useNavigate();
 
   // Data State
@@ -1302,7 +1304,7 @@ const Admins = () => {
             'Reports',
             'Settings',
             'Analytics',
-          ].map((mod, i) => (
+          ].filter((mod) => filterTaxiOptions(taxiFeatures, [mod]).length > 0).map((mod, i) => (
             <StatusBadge key={i} tone="neutral" label={mod} />
           ))}
         </Div>

@@ -30,6 +30,7 @@ import {
 } from '../../../../../admin/ui';
 import { Button, Div, Form, Input, Label, Option, Select, Span, Icon as UiIcon } from '../../../../../components/web';
 import { alert, window } from '../../../../../lib/webShim';
+import { useTaxiFeatures } from '../../../../lib/taxiFeatures';
 const PRICE_COLS = [150, 150, 170, 110, 230];
 const PRICE_LABELS = ['Zone', 'Transport type', 'Vehicle type', 'Status', 'Actions'];
 const paymentTypeOptions = [
@@ -228,6 +229,7 @@ const initialFormState = {
   active: 1,
 };
 const SetPrices = ({ mode }) => {
+  const taxiFeatures = useTaxiFeatures();
   const navigate = useNavigate();
   const location = useLocation();
   const { id } = useParams();
@@ -633,8 +635,8 @@ const SetPrices = ({ mode }) => {
                 >
                   <Option value="">All transport types</Option>
                   <Option value="taxi">Taxi</Option>
-                  <Option value="delivery">Delivery</Option>
-                  <Option value="pooling">Pooling</Option>
+                  {taxiFeatures.parcel ? <Option value="delivery">Delivery</Option> : null}
+                  {taxiFeatures.pooling ? <Option value="pooling">Pooling</Option> : null}
                   <Option value="both">Both</Option>
                 </Select>
               </Field>
@@ -873,7 +875,7 @@ const SetPrices = ({ mode }) => {
               ['Payment type', 'Allowed payment methods for this ride type.'],
               ['Commission', 'Platform earnings rules for drivers and fleet owners.'],
               ['Cancellation fee', 'Charges applied if the user or driver cancels the ride.'],
-              ['Airport / outstation', 'Enable the toggles to add special pricing for airport or inter-city rides.'],
+              ...(taxiFeatures.airport || taxiFeatures.outstation ? [['Airport / outstation', 'Enable the toggles to add special pricing for airport or inter-city rides.']] : []),
             ].map(([title, body]) => (
               <Div key={title}>
                 <Span className="text-sm font-semibold text-slate-900">{title}</Span>
@@ -1130,8 +1132,11 @@ const SetPrices = ({ mode }) => {
           </Div>
         </Card>
 
+        {/* Airport / outstation pricing shows only for flows switched on in Developer -> Feature Flags. */}
+        {taxiFeatures.airport || taxiFeatures.outstation ? (
         <Card className="mb-4">
           <SectionTitle>Ride types</SectionTitle>
+          {taxiFeatures.airport ? (
           <Label className="flex-row items-center gap-2 h-11">
             <Input
               type="checkbox"
@@ -1145,6 +1150,8 @@ const SetPrices = ({ mode }) => {
             />
             <Span className="text-sm text-slate-700">Airport ride</Span>
           </Label>
+          ) : null}
+          {taxiFeatures.outstation ? (
           <Label className="flex-row items-center gap-2 h-11">
             <Input
               type="checkbox"
@@ -1158,8 +1165,9 @@ const SetPrices = ({ mode }) => {
             />
             <Span className="text-sm text-slate-700">Outstation ride</Span>
           </Label>
+          ) : null}
 
-          {formData.enable_airport_ride ? (
+          {formData.enable_airport_ride && taxiFeatures.airport ? (
             <Div className={`grid grid-cols-${columns} gap-3 mt-3`}>
               <Field label="Airport surge">
                 <Input
@@ -1190,7 +1198,7 @@ const SetPrices = ({ mode }) => {
             </Div>
           ) : null}
 
-          {formData.enable_outstation_ride ? (
+          {formData.enable_outstation_ride && taxiFeatures.outstation ? (
             <Div className={`grid grid-cols-${columns} gap-3 mt-3`}>
               <Field label="Outstation base price">
                 <Input
@@ -1234,6 +1242,7 @@ const SetPrices = ({ mode }) => {
             </Div>
           ) : null}
         </Card>
+        ) : null}
 
         <Card className="mb-4">
           <SectionTitle>Cancellation fee</SectionTitle>

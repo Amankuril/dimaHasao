@@ -25,6 +25,7 @@ import {
   BTN_TEXT_PRIMARY,
   BTN_TEXT_SECONDARY,
 } from '../../../../../admin/ui';
+import { filterTaxiOptions, useTaxiFeatures } from '../../../../lib/taxiFeatures';
 const NAME_REGEX = /^[A-Za-z]+(?:[ .'-][A-Za-z]+)*$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const VEHICLE_NUMBER_REGEX = /^[A-Z]{2}\d{1,2}[A-Z]{1,3}\d{4}$/;
@@ -228,6 +229,7 @@ const initialFormData = {
   customFields: {},
 };
 const CreateDriver = () => {
+  const taxiFeatures = useTaxiFeatures(); // Developer -> Feature Flags hides switched-off flows' options
   const navigate = useNavigate();
   const { tablet } = useLayoutWidth();
   const { transportTypes } = useTaxiTransportTypes();
@@ -773,7 +775,7 @@ const CreateDriver = () => {
           {shouldShowField('serviceCategories', true) ? (
             <Field label={serviceCategoryField.name} className="mb-4">
               <Div className="flex-row flex-wrap gap-2">
-                {serviceCategoryChoices.map((item) => {
+                {filterTaxiOptions(taxiFeatures, serviceCategoryChoices).map((item) => {
                   const selected = formData.service_categories.includes(item.id);
                   return (
                     <Button

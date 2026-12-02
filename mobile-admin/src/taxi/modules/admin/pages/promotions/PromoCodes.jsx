@@ -28,6 +28,7 @@ import {
 import { Button, CheckBox, Div, Form, Input, Option, ScrollDiv, Select, Span, Icon as UiIcon } from '../../../../../components/web';
 import { alert, window } from '../../../../../lib/webShim';
 import { API_BASE_URL } from '../../../../shared/api/runtimeConfig';
+import { filterTaxiOptions, useTaxiFeatures } from '../../../../lib/taxiFeatures';
 const BASE = API_BASE_URL + '/admin/promos';
 const LIST_PATH = '/taxi/admin/promotions/promo-codes';
 const CREATE_PATH = '/taxi/admin/promotions/promo-codes/create';
@@ -205,6 +206,7 @@ const getStatusInfo = (promo) => {
   return { label: 'Active' };
 };
 const PromoCodes = () => {
+  const taxiFeatures = useTaxiFeatures(); // Developer -> Feature Flags hides switched-off flows' options
   const navigate = useNavigate();
   const location = useLocation();
   const { id } = useParams();
@@ -490,7 +492,7 @@ const PromoCodes = () => {
                   <Field label="Transport type" className={half}>
                     <Select value={filters.transport_type} onChange={(event) => handleFilterChange('transport_type', event.target.value)} className={INPUT}>
                       <Option value="">All transport types</Option>
-                      {PROMO_TRANSPORT_OPTIONS.map((option) => (
+                      {filterTaxiOptions(taxiFeatures, PROMO_TRANSPORT_OPTIONS).map((option) => (
                         <Option key={option.value} value={option.value}>
                           {option.label}
                         </Option>
@@ -608,7 +610,7 @@ const PromoCodes = () => {
               <Field label="Transport type" required className={half}>
                 <Select required value={formData.transport_type} onChange={(e) => handleFieldChange('transport_type', e.target.value)} className={INPUT}>
                   <Option value="">Select</Option>
-                  {PROMO_TRANSPORT_OPTIONS.map((option) => (
+                  {filterTaxiOptions(taxiFeatures, PROMO_TRANSPORT_OPTIONS).map((option) => (
                     <Option key={option.value} value={option.value}>
                       {option.label}
                     </Option>

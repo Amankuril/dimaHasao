@@ -12,8 +12,10 @@ import { adminService } from '../services/adminService';
 import { hasAdminPermission } from '../constants/adminAccess';
 import { clearUnifiedAdminSession, getUnifiedAdminProfile, syncAdminSessionBridge } from '../../../../admin/session';
 import { toast } from '../../../../lib/notify';
+import { taxiFeatureForPath, useTaxiFeatures } from '../../../lib/taxiFeatures';
 import {
   Ban,
+  Code2,
   Bell,
   Car,
   ChevronDown,
@@ -131,11 +133,18 @@ const readAdminProfile = () => {
     };
   }
 };
-const filterSidebarItemsByAccess = (items = [], adminProfile = {}) =>
+// An item tagged `feature` shows while any of its developer flags is on.
+const isFeatureItemOn = (item, taxiFeatures) => {
+  if (!item.feature) return true;
+  const keys = Array.isArray(item.feature) ? item.feature : [item.feature];
+  return keys.some((key) => taxiFeatures?.[key] !== false);
+};
+const filterSidebarItemsByAccess = (items = [], adminProfile = {}, taxiFeatures = {}) =>
   items.flatMap((item) => {
+    if (!isFeatureItemOn(item, taxiFeatures)) return [];
     const selfAllowed = !item.permission || hasAdminPermission(adminProfile, item.permission);
     if (item.subItems) {
-      const filteredSubItems = filterSidebarItemsByAccess(item.subItems, adminProfile);
+      const filteredSubItems = filterSidebarItemsByAccess(item.subItems, adminProfile, taxiFeatures);
       if (!selfAllowed && filteredSubItems.length === 0) {
         return [];
       }
@@ -151,11 +160,12 @@ const filterSidebarItemsByAccess = (items = [], adminProfile = {}) =>
     }
     return selfAllowed ? [item] : [];
   });
-const filterSidebarSectionsByAccess = (sections = [], adminProfile = {}) =>
+const filterSidebarSectionsByAccess = (sections = [], adminProfile = {}, taxiFeatures = {}) =>
   sections
+    .filter((section) => !section.developerOnly || adminProfile?.isDeveloper === true)
     .map((section) => ({
       ...section,
-      items: filterSidebarItemsByAccess(section.items || [], adminProfile),
+      items: filterSidebarItemsByAccess(section.items || [], adminProfile, taxiFeatures),
     }))
     .filter((section) => section.items.length > 0);
 const NOTIFICATION_PAGE_SIZE = 5;
@@ -619,6 +629,7 @@ const AdminLayoutShell = () => {
                 label: 'Airport',
                 path: '/taxi/admin/pricing/airport',
                 permission: 'airports.view',
+                feature: 'airport',
               },
               {
                 label: 'App Modules',
@@ -634,11 +645,14 @@ const AdminLayoutShell = () => {
                 label: 'Rental Package Types',
                 path: '/taxi/admin/pricing/rental-packages',
                 permission: 'rental.view',
+                // Package types also back outstation packages.
+                feature: ['rental', 'outstation'],
               },
               {
                 label: 'Package Pricing',
                 path: '/taxi/admin/pricing/package-pricing',
                 permission: 'rental.view',
+                feature: ['rental', 'outstation'],
               },
               {
                 label: 'Set Price',
@@ -926,11 +940,38 @@ const AdminLayoutShell = () => {
           // },
         ],
       },
+      {
+        // Only accounts with isDeveloper (scripts/seed-dev-admin.js) see this; the
+        // server refuses everyone else on /admin/developer/* as well.
+        title: 'Developer',
+        developerOnly: true,
+        items: [
+          {
+            icon: Code2,
+            label: 'Feature Flags',
+            path: '/taxi/admin/developer/feature-flags',
+          },
+        ],
+      },
     ],
     [],
   );
   const isAdminChatRoute = pathMatches(location.pathname, '/taxi/admin/chat');
-  const sidebarSections = useMemo(() => filterSidebarSectionsByAccess(adminSections, adminProfile), [adminProfile, adminSections]);
+  const taxiFeatures = useTaxiFeatures();
+  // Pages of a switched-off flow (Developer -> Feature Flags) cannot be opened by URL either.
+  const blockedAdminFeature = (() => {
+    const path = location.pathname || '';
+    if (/\/taxi\/admin\/developer(\/|$)/.test(path)) return adminProfile?.isDeveloper === true ? null : 'developer';
+    if (/\/taxi\/admin\/pricing\/(rental-packages|package-pricing)|\/set-price\/packages/.test(path)) {
+      return taxiFeatures.rental === false && taxiFeatures.outstation === false ? 'rental' : null;
+    }
+    const key = /\/taxi\/admin\//.test(path) ? taxiFeatureForPath(path) : null;
+    return key && taxiFeatures[key] === false ? key : null;
+  })();
+  const sidebarSections = useMemo(
+    () => filterSidebarSectionsByAccess(adminSections, adminProfile, taxiFeatures),
+    [adminProfile, adminSections, taxiFeatures],
+  );
   const unreadCountsByPath = useMemo(
     () => ({
       '/taxi/admin/chat': chatUnreadCount,
@@ -1246,7 +1287,17 @@ const AdminLayoutShell = () => {
         </Header>
 
         <Main className="flex-1 bg-slate-50">
-          <Outlet />
+          {blockedAdminFeature ? (
+            <Div className="flex-1 items-center justify-center px-6 py-16">
+              <H3 className="text-base font-semibold text-slate-800 text-center">This section is switched off</H3>
+              <P className="mt-2 text-sm text-slate-500 text-center">It belongs to a taxi flow that is not available on this platform.</P>
+              <Button type="button" onClick={() => navigate('/taxi/admin/dashboard')} className="mt-5 rounded-lg bg-slate-900 px-4 py-2">
+                <Span className="text-sm font-semibold text-white">Back to dashboard</Span>
+              </Button>
+            </Div>
+          ) : (
+            <Outlet />
+          )}
         </Main>
 
         {/* User menu: name, role and logout. Tapping outside closes it, as the web's mousedown listener does. */}
