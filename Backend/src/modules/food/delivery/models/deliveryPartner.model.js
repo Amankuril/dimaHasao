@@ -65,6 +65,12 @@ const deliveryPartnerSchema = new mongoose.Schema(
             type: [String],
             default: []
         },
+        // Tokens of app builds that draw their own incoming-order popup: order offers to these
+        // go data-only (Accept/Reject screen, looping ring); older builds get a plain notification.
+        pushPopupTokens: {
+            type: [String],
+            default: []
+        },
         aadharPhoto: {
             type: String
         },

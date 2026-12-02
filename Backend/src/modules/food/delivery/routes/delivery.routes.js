@@ -75,6 +75,8 @@ router.get('/orders/pending', authMiddleware, requireRoles('DELIVERY_PARTNER'), 
 router.get('/orders/:orderId', authMiddleware, requireRoles('DELIVERY_PARTNER'), requireApprovedDeliveryPartner, orderController.getOrderByIdDeliveryController);
 router.patch('/orders/:orderId/accept', authMiddleware, requireRoles('DELIVERY_PARTNER'), requireApprovedDeliveryPartner, orderController.acceptOrderDeliveryController);
 router.patch('/orders/:orderId/reject', authMiddleware, requireRoles('DELIVERY_PARTNER'), requireApprovedDeliveryPartner, orderController.rejectOrderDeliveryController);
+// POST alias: the incoming-order popup's Reject runs in native code, whose HTTP client cannot send PATCH.
+router.post('/orders/:orderId/reject', authMiddleware, requireRoles('DELIVERY_PARTNER'), requireApprovedDeliveryPartner, orderController.rejectOrderDeliveryController);
 router.patch('/orders/:orderId/reached-pickup', authMiddleware, requireRoles('DELIVERY_PARTNER'), requireApprovedDeliveryPartner, orderController.confirmReachedPickupDeliveryController);
 router.patch('/orders/:orderId/confirm-pickup', authMiddleware, requireRoles('DELIVERY_PARTNER'), requireApprovedDeliveryPartner, orderController.confirmPickupDeliveryController);
 router.patch('/orders/:orderId/reached-drop', authMiddleware, requireRoles('DELIVERY_PARTNER'), requireApprovedDeliveryPartner, orderController.confirmReachedDropDeliveryController);
