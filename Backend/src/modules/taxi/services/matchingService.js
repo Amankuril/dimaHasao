@@ -62,7 +62,24 @@ export const DRIVER_ELIGIBLE_FOR_RIDES_FILTER = Object.freeze({
   status: { $nin: DRIVER_INELIGIBLE_STATUSES },
 });
 
-const buildDriverMatchFilters = ({ zoneId, serviceLocationId, vehicleTypeId, vehicleTypeIds, vehicleTypeKeys }) => {
+/*
+ * Which drivers serve this kind of ride, from what they picked at sign-up
+ * (taxi / outstation). This was stored but never read, so drivers who signed up
+ * for outstation only were sent every short city ride. A driver with nothing
+ * recorded (older accounts) still gets both.
+ */
+const serviceCategoryFilter = (rideCategory) =>
+  rideCategory
+    ? {
+        $or: [
+          { serviceCategories: { $exists: false } },
+          { serviceCategories: { $size: 0 } },
+          { serviceCategories: rideCategory },
+        ],
+      }
+    : null;
+
+const buildDriverMatchFilters = ({ zoneId, serviceLocationId, vehicleTypeId, vehicleTypeIds, vehicleTypeKeys, rideCategory = null }) => {
   const normalizedVehicleTypeIds = normalizeVehicleTypeIds(vehicleTypeIds, vehicleTypeId);
   const normalizedVehicleTypeKeys = Array.isArray(vehicleTypeKeys)
     ? [...new Set(vehicleTypeKeys.map(normalizeVehicleKey).filter(Boolean))]
@@ -107,6 +124,8 @@ const buildDriverMatchFilters = ({ zoneId, serviceLocationId, vehicleTypeId, veh
       ? { service_location_id: { $in: [...idCandidates(serviceLocationId), null] } }
       : {}),
     ...vehicleTypeFilter,
+    // $and, because the vehicle-type filter can be an $or of its own.
+    ...(serviceCategoryFilter(rideCategory) ? { $and: [serviceCategoryFilter(rideCategory)] } : {}),
   };
 };
 
@@ -337,12 +356,14 @@ const findDriversForZone = async ({
   normalizedVehicleTypeIds,
   vehicleTypeKeys,
   strictZoneOnly = false,
+  rideCategory = null,
 }) => {
   const commonFilters = buildDriverMatchFilters({
     zoneId,
     serviceLocationId,
     vehicleTypeIds: normalizedVehicleTypeIds,
     vehicleTypeKeys,
+    rideCategory,
   });
   const selectedFields =
     'name phone socketId vehicleTypeId vehicleType vehicleIconType vehicleNumber vehicleColor vehicleMake vehicleModel rating location zoneId service_location_id isOnline isOnRide routeBooking';
@@ -384,6 +405,7 @@ export const matchDrivers = async (pickupCoords, options = {}) => {
     serviceLocationId = null,
     allowCrossZoneFallback = true,
     strictZoneOnly = false,
+    rideCategory = null,
   } = options;
   const normalizedVehicleTypeIds = normalizeVehicleTypeIds(vehicleTypeIds, vehicleTypeId);
   const allowedVehicles = normalizedVehicleTypeIds.length
@@ -406,6 +428,7 @@ export const matchDrivers = async (pickupCoords, options = {}) => {
     normalizedVehicleTypeIds,
     vehicleTypeKeys,
     strictZoneOnly,
+    rideCategory,
   });
   drivers = filterDriversForMatchedZone({
     drivers,
@@ -429,6 +452,7 @@ export const matchDrivers = async (pickupCoords, options = {}) => {
       normalizedVehicleTypeIds,
       vehicleTypeKeys,
       strictZoneOnly,
+      rideCategory,
     });
     drivers = filterDriversForMatchedZone({
       drivers,

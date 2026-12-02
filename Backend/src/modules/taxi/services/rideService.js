@@ -8,6 +8,7 @@ import { AdminBusinessSetting } from '../admin/models/AdminBusinessSetting.js';
 import { SetPrice } from '../admin/models/SetPrice.js';
 import { Vehicle } from '../admin/models/Vehicle.js';
 import { Driver } from '../driver/models/Driver.js';
+import { sendPushNotificationToEntities } from './pushNotificationService.js';
 import { WalletTransaction } from '../driver/models/WalletTransaction.js';
 import { incrementDriverTodaySummaryForCompletedRide } from '../driver/services/driverTodaySummaryService.js';
 import { applyDriverWalletAdjustment, ensureDriverWalletCanAcceptRide, settleCompletedRideWallet } from '../driver/services/walletService.js';
@@ -1544,6 +1545,26 @@ export const updateRideLifecycle = async ({ rideId, driverId, nextStatus, paymen
   return populatedRide;
 };
 
+const pushRideChatMessage = async ({ ride, role, message }) => {
+  const toDriver = role === 'user';
+  const recipientId = toDriver ? ride.driverId : ride.userId;
+  if (!recipientId) return;
+  const sender = toDriver
+    ? await User.findById(ride.userId).select('name').lean().catch(() => null)
+    : await Driver.findById(ride.driverId).select('name').lean().catch(() => null);
+  const senderLabel = toDriver ? (sender?.name || 'Your rider') : (sender?.name || 'Your driver');
+  await sendPushNotificationToEntities({
+    ...(toDriver ? { driverIds: [String(recipientId)] } : { userIds: [String(recipientId)] }),
+    title: `Message from ${senderLabel}`,
+    body: message.length > 140 ? `${message.slice(0, 137)}…` : message,
+    data: {
+      type: 'ride_chat',
+      rideId: String(ride._id),
+      link: toDriver ? '/taxi/driver/chat' : '/taxi/user/ride/chat',
+    },
+  });
+};
+
 export const appendRideMessage = async ({ rideId, role, senderId, message }) => {
   const trimmedMessage = String(message || '').trim();
 
@@ -1576,6 +1597,10 @@ export const appendRideMessage = async ({ rideId, role, senderId, message }) => 
   await ride.save();
 
   const latestMessage = ride.messages[ride.messages.length - 1];
+
+  // Trip chat reached the other side only while their chat screen was open (socket only).
+  // Push it too, so a rider or driver with the app in the background sees the message.
+  void pushRideChatMessage({ ride, role, message: trimmedMessage }).catch(() => null);
 
   return {
     id: String(latestMessage._id),

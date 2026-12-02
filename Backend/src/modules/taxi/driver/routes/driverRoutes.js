@@ -13,6 +13,7 @@ import {
   deleteDriverEmergencyContact,
   claimDriverIncentiveReward,
   goOffline,
+  driverLogout,
   goOnline,
   getCurrentDriver,
   getDriverPaymentQrStatus,
@@ -23,6 +24,7 @@ import {
   getDriverIncentives,
   getDriverNotifications,
   cancelDriverScheduledRide,
+  cancelDriverRide,
   getDriverScheduledRides,
   saveDriverFcmToken,
   getMyWallet,
@@ -110,6 +112,11 @@ driverRouter.get(
   "/scheduled-rides",
   authenticate(["driver"]),
   asyncHandler(getDriverScheduledRides),
+);
+driverRouter.post(
+  "/rides/:rideId/cancel",
+  authenticate(["driver"]),
+  asyncHandler(cancelDriverRide),
 );
 driverRouter.post(
   "/scheduled-rides/:rideId/cancel",
@@ -221,6 +228,7 @@ driverRouter.get(
   asyncHandler(getOnboardingSession),
 );
 driverRouter.patch("/online", authenticate(["driver"]), asyncHandler(goOnline));
+driverRouter.post("/logout", authenticate(["driver"], { allowPending: true }), asyncHandler(driverLogout));
 driverRouter.patch(
   "/offline",
   authenticate(["driver"]),

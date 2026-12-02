@@ -208,6 +208,8 @@ const matchDispatchDrivers = async ({
     maxDistance: radius,
     vehicleTypeId: ride.vehicleTypeId,
     vehicleTypeIds: dispatchVehicleTypeIds,
+    // Outstation trips go to outstation drivers, city rides to taxi drivers.
+    rideCategory: ride.serviceType === 'intercity' ? 'outstation' : 'taxi',
   };
 
   let result = await matchDrivers(ride.pickupLocation.coordinates, {
@@ -403,7 +405,7 @@ const settleDriverCancellationFee = async (ride, session) => {
     driverId: ride.driverId,
     amount: -feeAmount,
     rideId: ride._id,
-    description: `Scheduled ride cancellation fee for booking ${String(ride._id).slice(-6)}`,
+    description: `${ride?.scheduledAt ? "Scheduled ride" : "Ride"} cancellation fee for booking ${String(ride._id).slice(-6)}`,
     referenceKey: `${feeReferenceBase}:driver-debit`,
     metadata: {
       source: 'ride_cancellation_fee',
@@ -1045,7 +1047,8 @@ export const cancelRideByUser = async ({ rideId, userId, reason = '', comment = 
   return ride;
 };
 
-export const cancelScheduledRideByDriver = async ({ rideId, driverId, reason = '' }) => {
+export const cancelScheduledRideByDriver = async ({ rideId, driverId, reason = '', allowBeforeStart = false }) => {
+  let isScheduledRide = false;
   const session = await mongoose.startSession();
   let ride = null;
   let dispatchState = null;
@@ -1066,10 +1069,19 @@ export const cancelScheduledRideByDriver = async ({ rideId, driverId, reason = '
     stopDispatchFlow(rideId, { releaseLease: false });
 
     const scheduledAt = ride?.scheduledAt ? new Date(ride.scheduledAt) : null;
-    const isScheduledRide = scheduledAt && Number.isFinite(scheduledAt.getTime()) && scheduledAt.getTime() > Date.now();
+    isScheduledRide = Boolean(scheduledAt && Number.isFinite(scheduledAt.getTime()) && scheduledAt.getTime() > Date.now());
+    // A driver may also drop an accepted ride before the trip starts (on the way, or waiting at pickup).
+    const notStartedYet = ride.status === RIDE_STATUS.ACCEPTED && ride.liveStatus !== RIDE_LIVE_STATUS.STARTED;
 
-    if (!isScheduledRide) {
-      throw new ApiError(409, 'Only upcoming scheduled rides can be cancelled by the driver');
+    const alreadyCancelled = ride.status === RIDE_STATUS.CANCELLED || ride.liveStatus === RIDE_LIVE_STATUS.CANCELLED;
+
+    if (!isScheduledRide && !alreadyCancelled && !(allowBeforeStart && notStartedYet)) {
+      throw new ApiError(
+        409,
+        allowBeforeStart && ride.status === RIDE_STATUS.ONGOING
+          ? 'The trip has started and can no longer be cancelled'
+          : 'Only upcoming scheduled rides can be cancelled by the driver',
+      );
     }
 
     if (ride.status === RIDE_STATUS.COMPLETED || ride.liveStatus === RIDE_LIVE_STATUS.COMPLETED) {
@@ -1086,7 +1098,7 @@ export const cancelScheduledRideByDriver = async ({ rideId, driverId, reason = '
 
     ride.cancellation = buildCancellationRecord(ride, {
       cancelledBy: 'driver',
-      reason: reason || 'Scheduled ride cancelled by driver',
+      reason: reason || (isScheduledRide ? 'Scheduled ride cancelled by driver' : 'Ride cancelled by driver'),
       fee: ['applied', 'existing'].includes(cancellationSettlement?.driverDebitStatus) ? cancellationSettlement.feeAmount : 0,
     });
     ride.status = RIDE_STATUS.CANCELLED;
@@ -1111,7 +1123,9 @@ export const cancelScheduledRideByDriver = async ({ rideId, driverId, reason = '
   }
   await persistDispatchTrackingProgress({ rideId, reset: true }).catch(() => null);
 
-  const cancelReason = 'Your scheduled ride was cancelled by the driver.';
+  const cancelReason = isScheduledRide
+    ? 'Your scheduled ride was cancelled by the driver.'
+    : 'Your driver cancelled this ride. Please book again.';
 
   emitToRoom(getUserRoom(ride.userId), 'rideCancelled', {
     rideId: String(ride._id),
@@ -1129,7 +1143,7 @@ export const cancelScheduledRideByDriver = async ({ rideId, driverId, reason = '
     emitToRoom(getDriverRoom(ride.driverId), 'rideRequestClosed', {
       rideId: String(ride._id),
       reason: 'driver-cancelled',
-      message: 'Scheduled ride cancelled.',
+      message: isScheduledRide ? 'Scheduled ride cancelled.' : 'Ride cancelled.',
     });
   }
 
@@ -1154,7 +1168,7 @@ export const cancelScheduledRideByDriver = async ({ rideId, driverId, reason = '
       notification: {
         id: `ride-cancel-debit-${String(ride._id)}`,
         title: 'Cancellation fee charged',
-        body: `Rs ${Number(cancellationSettlement.feeAmount || 0).toFixed(2)} deducted for scheduled ride cancellation.`,
+        body: `Rs ${Number(cancellationSettlement.feeAmount || 0).toFixed(2)} deducted for ${isScheduledRide ? 'scheduled ride' : 'ride'} cancellation.`,
         sentAt: new Date().toISOString(),
       },
     });
@@ -1162,7 +1176,7 @@ export const cancelScheduledRideByDriver = async ({ rideId, driverId, reason = '
 
   sendPushNotificationToEntities({
     userIds: [String(ride.userId)],
-    title: 'Scheduled ride cancelled',
+    title: isScheduledRide ? 'Scheduled ride cancelled' : 'Ride cancelled by driver',
     body: cancelReason,
     data: {
       type: 'ride_cancelled_by_driver',

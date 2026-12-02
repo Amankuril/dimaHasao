@@ -161,6 +161,7 @@ import { uploadImage } from '../../common/controllers/commonController.js';
 import { promotionsRouter } from '../promotions/routes/index.js';
 import { listSafetyAlerts, resolveSafetyAlert } from '../../safety/controllers/safetyController.js';
 
+import { assignRideDriver, cancelRideAsAdmin, getAssignableDrivers } from '../controllers/rideActionsController.js';
 import { requireTaxiFeature, refuseDisabledTaxiValues } from '../../middlewares/featureFlagMiddleware.js';
 
 export const adminRouter = Router();
@@ -295,6 +296,9 @@ adminRouter.get('/admin/safety/alerts', authenticate(['admin']), listSafetyAlert
 adminRouter.patch('/admin/safety/alerts/:id/resolve', authenticate(['admin']), resolveSafetyAlert);
 adminRouter.get('/admin/ongoing-rides', getOngoingRides);
 adminRouter.get('/admin/ride-requests', getRideRequests);
+adminRouter.get('/admin/ride-requests/:id/assignable-drivers', getAssignableDrivers);
+adminRouter.post('/admin/ride-requests/:id/assign', assignRideDriver);
+adminRouter.post('/admin/ride-requests/:id/cancel', cancelRideAsAdmin);
 adminRouter.get('/admin/cancellation-analytics', getCancellationAnalytics);
 adminRouter.delete('/admin/ongoing-rides/:id', deleteOngoingRide);
 adminRouter.get('/admin/trips', getIntercityTrips);

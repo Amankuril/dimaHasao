@@ -2318,7 +2318,7 @@ export const adjustUserWallet = async (id, payload = {}) => {
   return { balance: Number(nextBalance.toFixed(2)) };
 };
 
-export const listDrivers = async ({ page = 1, limit = 50, status, search, approve, isOnline } = {}, currentAdmin = null) => {
+export const listDrivers = async ({ page = 1, limit = 50, status, search, approve, isOnline, vehicleTypeId, dateRange } = {}, currentAdmin = null) => {
   const safePage = Number(page) || 1;
   const safeLimit = Number(limit) || 50;
   const start = (safePage - 1) * safeLimit;
@@ -2340,6 +2340,19 @@ export const listDrivers = async ({ page = 1, limit = 50, status, search, approv
   if (isOnline !== undefined) {
     query.isOnline = isOnline === 'true' || isOnline === true || isOnline === 1;
   }
+
+  // Approved/Active driver filters: the admin's own vehicle types, and when the driver joined.
+  if (vehicleTypeId && mongoose.Types.ObjectId.isValid(String(vehicleTypeId))) {
+    query.vehicleTypeId = { $in: [String(vehicleTypeId), new mongoose.Types.ObjectId(String(vehicleTypeId))] };
+  }
+  const rangeStart = (() => {
+    const now = new Date();
+    if (dateRange === 'today') return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (dateRange === 'week') return new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    if (dateRange === 'month') return new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    return null;
+  })();
+  if (rangeStart) query.createdAt = { $gte: rangeStart };
 
   if (search) {
     const regex = new RegExp(String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
@@ -2441,7 +2454,19 @@ export const getDriverRatingDetail = async (id) => {
     throw new ApiError(404, 'Driver not found');
   }
 
-  const rides = await Ride.find({ driverId: driver._id }).sort({ createdAt: -1 }).lean();
+  // Only trips the rider actually rated, with who rated and where. This listed
+  // every ride by its raw id, pickup as raw coordinates, and the driver's
+  // average as every trip's rating.
+  const [rides, vehicle] = await Promise.all([
+    Ride.find({ driverId: driver._id, 'feedback.rating': { $gte: 1 } })
+      .sort({ 'feedback.submittedAt': -1, updatedAt: -1 })
+      .limit(100)
+      .populate('userId', 'name phone')
+      .lean(),
+    driver.vehicleTypeId ? Vehicle.findById(driver.vehicleTypeId).select('name image icon map_icon').lean().catch(() => null) : null,
+  ]);
+  const coordsLabel = (point) =>
+    Array.isArray(point?.coordinates) ? `${Number(point.coordinates[1]).toFixed(4)}, ${Number(point.coordinates[0]).toFixed(4)}` : '';
 
   return {
     driver: {
@@ -2451,21 +2476,22 @@ export const getDriverRatingDetail = async (id) => {
       email: driver.email || '',
       rating: Number(driver.ratingCount || 0) > 0 ? Number(driver.rating || 0) : 0,
       rating_count: Number(driver.ratingCount || 0),
-      transport_type: driver.registerFor || driver.vehicleType || '',
+      transport_type: vehicle?.name || driver.registerFor || driver.vehicleType || '',
       vehicle_make: driver.vehicleMake || '',
       vehicle_model: driver.vehicleModel || '',
       vehicle_number: driver.vehicleNumber || '',
-      image: driver.profile_image || driver.avatar || '',
-      vehicle_image: 'https://img.freepik.com/free-vector/yellow-passenger-transport-taxi-car_1017-4886.jpg',
+      image: driver.profileImage || driver.profile_image || driver.avatar || '',
+      vehicle_image: driver.vehicleImage || vehicle?.image || vehicle?.map_icon || vehicle?.icon || '',
     },
     reviews: rides.map((ride) => ({
       _id: ride._id,
-      request_id: String(ride._id),
-      date: ride.createdAt,
-      pickup_location: ride.pickupLocation?.coordinates
-        ? `${ride.pickupLocation.coordinates[1]}, ${ride.pickupLocation.coordinates[0]}`
-        : 'N/A',
-      rating: Number(driver.ratingCount || 0) > 0 ? Number(driver.rating || 0) : 0,
+      request_id: `REQ_${String(ride._id).slice(-6).toUpperCase()}`,
+      rider_name: ride.userId?.name || 'Rider',
+      date: ride.feedback?.submittedAt || ride.completedAt || ride.updatedAt || ride.createdAt,
+      pickup_location: ride.pickupAddress || coordsLabel(ride.pickupLocation) || 'N/A',
+      drop_location: ride.dropAddress || coordsLabel(ride.dropLocation) || '',
+      rating: Number(ride.feedback?.rating || 0),
+      comment: ride.feedback?.comment || '',
     })),
   };
 };
@@ -3451,7 +3477,8 @@ const sanitizeReferralMilestones = (items = []) =>
   (Array.isArray(items) ? items : [])
     .map((item, index) => ({
       id: String(item?.id || `milestone_${index + 1}`).trim(),
-      name: String(item?.name || `Milestone ${index + 1}`).trim(),
+      // An unnamed slab is the form's untouched placeholder: drop it instead of saving it as "Milestone 1".
+      name: String(item?.name || '').trim(),
       enabled: Boolean(item?.enabled ?? true),
       active_hours_per_day: Math.max(0, Number(item?.active_hours_per_day ?? 0) || 0),
       required_weeks: Math.max(0, Number(item?.required_weeks ?? 0) || 0),

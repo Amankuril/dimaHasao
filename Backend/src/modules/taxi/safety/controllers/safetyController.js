@@ -5,6 +5,29 @@ import { Driver } from '../../driver/models/Driver.js';
 import { Ride } from '../../user/models/Ride.js';
 import { User } from '../../user/models/User.js';
 import { emitToAdmins } from '../../services/dispatchService.js';
+import { notifyAdminsSafely } from '../../../../core/notifications/firebase.service.js';
+
+/*
+ * SOS reached admins only over the live socket, so an admin without the panel
+ * open never heard about it. Also push it to every admin device that registered
+ * for notifications. Fire-and-forget: the person in trouble must get their reply now.
+ */
+const pushSosToAdmins = (payload = {}) => {
+  const who = payload.sourceApp === 'driver'
+    ? `Driver ${payload.driverName || payload.driverPhone || ''}`.trim()
+    : `Rider ${payload.riderName || payload.riderPhone || ''}`.trim();
+  const where = payload.locationLabel || payload.pickupAddress || (payload.location ? `${payload.location.lat.toFixed(5)}, ${payload.location.lng.toFixed(5)}` : '');
+  void notifyAdminsSafely({
+    title: 'SOS alert',
+    body: [`${who} pressed SOS`, payload.tripCode ? `trip ${payload.tripCode}` : '', where ? `near ${where}` : ''].filter(Boolean).join(' · '),
+    data: {
+      type: 'sos_alert',
+      alertId: String(payload.id || ''),
+      rideId: String(payload.rideId || ''),
+      link: '/taxi/admin/safety',
+    },
+  }).catch(() => null);
+};
 
 const cleanString = (value = '') => String(value || '').trim();
 
@@ -190,6 +213,7 @@ export const triggerUserSosAlert = asyncHandler(async (req, res) => {
   const payload = serializeSafetyAlert(alert);
   emitToAdmins('new_sos', payload);
   emitToAdmins('safety:alert:new', payload);
+  pushSosToAdmins(payload);
 
   res.json({ success: true, data: payload });
 });
@@ -212,6 +236,7 @@ export const triggerDriverSosAlert = asyncHandler(async (req, res) => {
   const payload = serializeSafetyAlert(alert);
   emitToAdmins('new_sos', payload);
   emitToAdmins('safety:alert:new', payload);
+  pushSosToAdmins(payload);
 
   res.json({ success: true, data: payload });
 });

@@ -365,7 +365,11 @@ const buildDriverIncentiveSnapshot = ({ driver, settings, rides }) => {
   const tracking = driver?.incentiveTracking || {};
   const dailyActivity = Array.isArray(tracking.dailyActivity) ? tracking.dailyActivity : [];
   const claimedRewards = Array.isArray(tracking.claimedRewards) ? tracking.claimedRewards : [];
-  const milestonePrograms = Array.isArray(settings?.milestone_programs) ? settings.milestone_programs : [];
+  // Only milestones the admin actually switched on: a disabled program (or item) used to still show
+  // its placeholder slab (the admin form's pre-filled ₹500) to every driver.
+  const milestonePrograms = settings?.milestone_program_enabled && Array.isArray(settings?.milestone_programs)
+    ? settings.milestone_programs.filter((item) => item && item.enabled !== false)
+    : [];
   const rewardFeatures = Array.isArray(settings?.reward_features) ? settings.reward_features : [];
   const dailyActivityMap = new Map(dailyActivity.map((item) => [item.date, Number(item.activeMinutes || 0)]));
 
@@ -1147,6 +1151,28 @@ export const getDriverScheduledRides = async (req, res) => {
         hasPrevPage: safePage > 1,
       },
     },
+  });
+};
+
+// Any accepted ride the driver has not started yet (and any upcoming scheduled one).
+export const cancelDriverRide = async (req, res) => {
+  const rideId = toCleanString(req.params?.rideId);
+  if (!rideId) {
+    throw new ApiError(400, "Ride id is required");
+  }
+  const ride = await cancelScheduledRideByDriver({
+    rideId,
+    driverId: req.auth.sub,
+    reason: toCleanString(req.body?.reason),
+    allowBeforeStart: true,
+  });
+  if (!ride) {
+    throw new ApiError(404, "Ride not found for this driver");
+  }
+  res.json({
+    success: true,
+    message: "Ride cancelled",
+    data: { rideId: String(ride._id), status: ride.status, cancellation: ride.cancellation || null },
   });
 };
 
@@ -3084,6 +3110,54 @@ export const getOnboardingSession = async (req, res) => {
     phone: req.query.phone,
   });
   res.json({ success: true, data: result });
+};
+
+const takeDriverOffline = async (existingDriver, extraUpdate = {}) => {
+  const finalizedTracking = mergeOnlineSessionIntoTracking(
+    existingDriver.incentiveTracking || {},
+    existingDriver.incentiveTracking?.currentOnlineStartedAt,
+    new Date(),
+  );
+  return Driver.findByIdAndUpdate(
+    existingDriver._id,
+    {
+      isOnline: false,
+      socketId: null,
+      incentiveTracking: {
+        ...finalizedTracking,
+        currentOnlineStartedAt: null,
+        claimedRewards: pruneClaimedRewards(finalizedTracking?.claimedRewards),
+      },
+      todaySummary: buildDriverTodaySummaryFromDocument(existingDriver),
+      ...extraUpdate,
+    },
+    { returnDocument: 'after' },
+  );
+};
+
+/*
+ * Sign-out used to be local only: the server kept the driver online with this
+ * phone's push token, so new ride requests went on ringing a logged-out phone.
+ * Now the phone's token is detached and the driver goes offline, unless a trip
+ * is under way (taking them off it would strand the rider).
+ */
+export const driverLogout = async (req, res) => {
+  const existingDriver = await Driver.findById(req.auth.sub);
+  if (!existingDriver) {
+    return res.json({ success: true, data: { loggedOut: true } });
+  }
+  const token = String(req.body?.token || "").trim();
+  const tokenClear = {};
+  // Without the phone's token, clear the mobile one: that is the phone signing out.
+  if (!token || existingDriver.fcmTokenMobile === token) tokenClear.fcmTokenMobile = "";
+  if (token && existingDriver.fcmTokenWeb === token) tokenClear.fcmTokenWeb = "";
+
+  if (existingDriver.isOnline && !existingDriver.isOnRide) {
+    await takeDriverOffline(existingDriver, tokenClear);
+  } else if (Object.keys(tokenClear).length) {
+    await Driver.updateOne({ _id: existingDriver._id }, { $set: tokenClear });
+  }
+  res.json({ success: true, data: { loggedOut: true, wentOffline: Boolean(existingDriver.isOnline && !existingDriver.isOnRide) } });
 };
 
 export const goOffline = async (req, res) => {
