@@ -1,3 +1,4 @@
+import { getTaxiFeatureFlags, isTaxiModuleEnabled } from '../../services/featureFlagService.js';
 import { asyncHandler } from "../../../../utils/asyncHandler.js";
 import * as adminService from "../services/adminService.js";
 import ExcelJS from 'exceljs';
@@ -481,7 +482,11 @@ export const getAppModules = asyncHandler(async (req, res) => {
     },
   );
 
-  ok(res, data);
+  // Tiles of switched-off flows (developer feature flags) are dropped after the
+  // cache, so a flag change shows at once instead of after the cache TTL.
+  const flags = await getTaxiFeatureFlags();
+  const list = Array.isArray(data?.results) ? data.results : null;
+  ok(res, list ? { ...data, results: list.filter((m) => isTaxiModuleEnabled(flags, m)) } : data);
 });
 export const createAppModule = asyncHandler(async (req, res) =>
   ok(res, await adminService.createAppModule(req.body)),
@@ -676,5 +681,10 @@ export const getAppBootstrap = asyncHandler(async (_req, res) => {
     },
   );
 
-  ok(res, data);
+  const taxiFeatures = await getTaxiFeatureFlags();
+  ok(res, {
+    ...data,
+    modules: Array.isArray(data?.modules) ? data.modules.filter((m) => isTaxiModuleEnabled(taxiFeatures, m)) : data?.modules,
+    taxiFeatures,
+  });
 });

@@ -327,6 +327,7 @@ export const serializeAdminContext = (admin = {}) => ({
   service_location_ids: normalizeObjectIdList(admin.service_location_ids),
   zone_ids: normalizeObjectIdList(admin.zone_ids),
   food_zone_ids: normalizeObjectIdList(admin.food_zone_ids),
+  isDeveloper: admin.isDeveloper === true,
   isActive: admin.isActive !== false && admin.active !== false,
   active: admin.active !== false && admin.isActive !== false,
   status: admin.status || (admin.isActive === false || admin.active === false ? 'inactive' : 'active'),

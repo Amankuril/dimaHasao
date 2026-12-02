@@ -161,6 +161,9 @@ import { uploadImage } from '../../common/controllers/commonController.js';
 import { promotionsRouter } from '../promotions/routes/index.js';
 import { listSafetyAlerts, resolveSafetyAlert } from '../../safety/controllers/safetyController.js';
 
+import { requireTaxiFeature, refuseDisabledTaxiValues } from '../../middlewares/featureFlagMiddleware.js';
+import { getDeveloperFeatureFlags, updateDeveloperFeatureFlags } from '../controllers/developerController.js';
+
 export const adminRouter = Router();
 
 adminRouter.get('/admin', getAdminStatus);
@@ -176,6 +179,8 @@ adminRouter.get('/admin/general-settings/:category', getGeneralSettingsCategory)
 adminRouter.use('/admin', authenticate(['admin']));
 
 adminRouter.get('/admin/permissions', getAdminPermissions);
+adminRouter.get('/admin/developer/feature-flags', getDeveloperFeatureFlags);
+adminRouter.put('/admin/developer/feature-flags', updateDeveloperFeatureFlags);
 adminRouter.get('/admin/admin-management/admins', getAdmins);
 adminRouter.post('/admin/admin-management/admins', createAdminAccount);
 adminRouter.patch('/admin/admin-management/admins/:id', updateAdminAccount);
@@ -245,9 +250,10 @@ adminRouter.patch('/admin/types/vehicle-types/:id', updateVehicleType);
 adminRouter.delete('/admin/types/vehicle-types/:id', deleteVehicleType);
 adminRouter.get('/admin/types/set-prices', getSetPrices);
 adminRouter.get('/admin/types/set-prices/:id', getSetPriceById);
-adminRouter.post('/admin/types/set-prices', createSetPrice);
-adminRouter.patch('/admin/types/set-prices/:id', updateSetPrice);
+adminRouter.post('/admin/types/set-prices', refuseDisabledTaxiValues(['transport_type']), createSetPrice);
+adminRouter.patch('/admin/types/set-prices/:id', refuseDisabledTaxiValues(['transport_type']), updateSetPrice);
 adminRouter.delete('/admin/types/set-prices/:id', deleteSetPrice);
+adminRouter.use('/admin/airports', requireTaxiFeature('airport'));
 adminRouter.get('/admin/airports', getAirports);
 adminRouter.post('/admin/airports', createAirport);
 adminRouter.patch('/admin/airports/:id', updateAirport);
@@ -268,6 +274,8 @@ adminRouter.post('/admin/drivers/needed-documents', createDriverNeededDocument);
 adminRouter.patch('/admin/drivers/needed-documents/:id', updateDriverNeededDocument);
 adminRouter.delete('/admin/drivers/needed-documents/:id', deleteDriverNeededDocument);
 
+// Package types also back outstation packages, so either flow keeps them.
+adminRouter.use('/admin/types/rental-packages', requireTaxiFeature('rental', 'outstation'));
 adminRouter.get('/admin/types/rental-packages', getRentalPackageTypes);
 adminRouter.post('/admin/types/rental-packages', createRentalPackageType);
 adminRouter.patch('/admin/types/rental-packages/:id', updateRentalPackageType);
@@ -313,8 +321,8 @@ adminRouter.post('/admin/roles', createRole);
 adminRouter.delete('/admin/roles/:id', deleteRole);
 
 adminRouter.get('/admin/common/app-modules', getAppModules);
-adminRouter.post('/admin/common/app-modules', createAppModule);
-adminRouter.patch('/admin/common/app-modules/:id', updateAppModule);
+adminRouter.post('/admin/common/app-modules', refuseDisabledTaxiValues(['service_type', 'transport_type']), createAppModule);
+adminRouter.patch('/admin/common/app-modules/:id', refuseDisabledTaxiValues(['service_type', 'transport_type']), updateAppModule);
 adminRouter.delete('/admin/common/app-modules/:id', deleteAppModule);
 
 adminRouter.get('/admin/notification-channels', getNotificationChannels);

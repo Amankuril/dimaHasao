@@ -80,6 +80,13 @@ const adminSchema = new mongoose.Schema(
             type: mongoose.Schema.Types.Mixed,
             default: () => ({}),
         },
+        // Developer accounts see the Taxi "Developer" section (feature flags).
+        // Set only by scripts/seed-dev-admin.js; no admin form or API writes it,
+        // so the client's own superadmin can never grant it to themselves.
+        isDeveloper: {
+            type: Boolean,
+            default: false,
+        },
         isActive: {
             type: Boolean,
             default: true

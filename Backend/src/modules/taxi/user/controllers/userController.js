@@ -1,3 +1,4 @@
+import { isTaxiFeatureEnabled } from '../../services/featureFlagService.js';
 import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import { Env, StandardCheckoutClient, StandardCheckoutPayRequest, PrefillUserLoginDetails } from '@phonepe-pg/pg-sdk-node';
@@ -361,6 +362,11 @@ const phonePeRequest = async ({
 const razorpayRequest = taxiRazorpayRequest;
 
 export const getIntercityPackageCatalog = async (_req, res) => {
+  // Outstation switched off (developer feature flags): no destinations, so the
+  // flow has nothing to book even if a stale client reaches the screen.
+  if (!(await isTaxiFeatureEnabled('outstation'))) {
+    return res.json({ success: true, results: [] });
+  }
   const items = await SetPrice.find({
     pricing_scope: 'package',
     active: 1,

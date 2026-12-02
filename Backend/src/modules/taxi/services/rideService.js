@@ -15,6 +15,7 @@ import { Ride } from '../user/models/Ride.js';
 import { User } from '../user/models/User.js';
 import { UserWallet } from '../user/models/UserWallet.js';
 import { applyPromoToRideInTransaction } from './promoService.js';
+import { assertTaxiFeatureEnabled } from './featureFlagService.js';
 import { getTipSettings } from './appSettingsService.js';
 // Pure helpers; fareService imports resolveSetPriceForRide from here, and this
 // direction of the cycle only needs functions that touch no module state.
@@ -722,6 +723,19 @@ export const createRideRecord = async ({
   bookingMode,
   passenger,
 }) => {
+  // Developer feature flags: a switched-off flow takes no new bookings. Rides
+  // already booked with it are untouched and still dispatch and complete.
+  if (normalizeServiceType(serviceType) === 'intercity' || String(transport_type || '').trim().toLowerCase() === 'intercity') {
+    await assertTaxiFeatureEnabled('outstation', 'Outstation rides are not available right now.');
+  }
+  {
+    const requestedAt = normalizeScheduledAt(scheduledAt);
+    // A time within two minutes is "now" sent with a timestamp, not a booking for later.
+    if (requestedAt && requestedAt.getTime() > Date.now() + 2 * 60 * 1000) {
+      await assertTaxiFeatureEnabled('scheduling', 'Scheduling rides for later is not available right now.');
+    }
+  }
+
   const user = await User.findById(userId);
 
   if (!user) {
