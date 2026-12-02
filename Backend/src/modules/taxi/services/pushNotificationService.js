@@ -159,7 +159,38 @@ const sendPushToTargets = async ({
     Object.entries(data || {}).map(([key, value]) => [key, String(value ?? '')]),
   );
 
-  for (const batch of chunk(dedupedTargets, 500)) {
+  // Ride requests to a popup-capable app go data-only: the app wakes and draws the incoming-request
+  // screen (Accept/Reject, looping ring) itself. No title/message/body keys in the data: expo-notifications
+  // would draw a plain notification from those, and "body" is parsed as JSON.
+  const isPopupRequest = safeData.type === 'ride_request';
+  const popupTargets = isPopupRequest ? dedupedTargets.filter((target) => target.popup) : [];
+  const plainTargets = isPopupRequest ? dedupedTargets.filter((target) => !target.popup) : dedupedTargets;
+
+  if (popupTargets.length) {
+    const ttlSeconds = Math.max(10, Math.min(120, Number(safeData.expiresInSeconds) || 30));
+    const response = await messaging.sendEachForMulticast({
+      tokens: popupTargets.map((target) => target.token),
+      data: {
+        ...safeData,
+        popup: '1',
+        popupTitle: String(title || ''),
+        popupText: String(body || ''),
+      },
+      android: { priority: 'high', ttl: ttlSeconds * 1000 },
+    });
+    response.responses.forEach((item, index) => {
+      if (item.success) {
+        deliveredCount += 1;
+        return;
+      }
+      failedCount += 1;
+      if (INVALID_TOKEN_CODES.has(item.error?.code)) {
+        invalidTargets.push(popupTargets[index]);
+      }
+    });
+  }
+
+  for (const batch of chunk(plainTargets, 500)) {
     const response = await messaging.sendEachForMulticast({
       tokens: batch.map((target) => target.token),
       notification: {
@@ -234,7 +265,7 @@ const collectDirectTargets = async ({ userIds = [], driverIds = [] }) => {
 
   if (normalizedDriverIds.length) {
     const drivers = await Driver.find({ _id: { $in: normalizedDriverIds } })
-      .select('_id fcmTokenWeb fcmTokenMobile')
+      .select('_id fcmTokenWeb fcmTokenMobile fcmPopupToken')
       .lean();
 
     drivers.forEach((driver) => {
@@ -242,6 +273,7 @@ const collectDirectTargets = async ({ userIds = [], driverIds = [] }) => {
         targets.push({
           ...tokenEntry,
           entityId: String(driver._id),
+          popup: Boolean(driver.fcmPopupToken) && driver.fcmPopupToken === tokenEntry.token,
         });
       });
     });

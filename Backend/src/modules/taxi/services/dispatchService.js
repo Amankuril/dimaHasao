@@ -764,6 +764,15 @@ const emitRideRequestToDrivers = async ({
       rideId: String(ride._id),
       serviceType: ride.serviceType || 'ride',
       userId: String(ride.userId?._id || ride.userId || ''),
+      // What the incoming-request popup shows when the app is closed.
+      pickupAddress: String(ride.pickupAddress || '').slice(0, 160),
+      dropAddress: String(ride.dropAddress || '').slice(0, 160),
+      fare: String(Number(ride.fare || 0)),
+      distanceMeters: String(Number(ride.estimatedDistanceMeters || 0)),
+      durationMinutes: String(Number(ride.estimatedDurationMinutes || 0)),
+      paymentMethod: String(ride.paymentMethod || ''),
+      expiresInSeconds: String(Number(dispatchConfig.retryWindowSeconds || 30)),
+      requestExpiresAt: requestExpiresAt,
     },
   }).catch((error) => {
     console.error('Failed to send driver ride-request push notification', error);

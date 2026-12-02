@@ -50,6 +50,13 @@ const driverSchema = new mongoose.Schema(
       default: '',
       trim: true,
     },
+    // The token of an app build that draws its own incoming-request popup. Ride requests to it are
+    // sent data-only (the app shows the Accept/Reject screen); older builds get a plain notification.
+    fcmPopupToken: {
+      type: String,
+      default: '',
+      trim: true,
+    },
     service_location_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'TaxiServiceLocation',
