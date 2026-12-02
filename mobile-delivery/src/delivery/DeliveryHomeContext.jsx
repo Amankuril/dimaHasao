@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { Alert, AppState } from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { useDeliveryStore, resolveOrderKey, mapDeliveryPhaseToTripStatus } from './store/useDeliveryStore';
 import { useProximityCheck } from './hooks/useProximityCheck';
@@ -9,6 +9,7 @@ import useNotificationInbox from './hooks/useNotificationInbox';
 import { getCurrentPosition, watchPosition } from './hooks/useGeolocation';
 import { writeOrderTracking } from './realtimeTracking';
 import { mapOrderLocations } from './utils/orderMapping';
+import { incomingPopupSetupNeed } from '../incoming/orderPopup';
 import { getHaversineDistance, calculateETA, calculateHeading } from './utils/geo';
 import { deliveryApi as deliveryAPI } from '../api/delivery';
 import { toast } from '../lib/notify';
@@ -391,6 +392,14 @@ export function DeliveryHomeProvider({ children }) {
     const nextState = !useDeliveryStore.getState().isOnline;
     toggleOnline();
     if (nextState) {
+      // So offers still reach a closed app: lock-screen popups and battery settings (asks once a day).
+      const need = incomingPopupSetupNeed();
+      if (need) {
+        Alert.alert(need.title, need.message, [
+          { text: 'Later', style: 'cancel' },
+          { text: 'Open settings', onPress: need.open },
+        ]);
+      }
       // Sync position immediately so dispatch sees the rider right away.
       getCurrentPosition(
         (pos) => deliveryAPI.updateLocation(pos.coords.latitude, pos.coords.longitude, true).catch(() => {}),

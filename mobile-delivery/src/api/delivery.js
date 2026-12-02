@@ -1,5 +1,9 @@
 import { api, upload } from './client';
 import { localStore } from '../lib/storage';
+import IncomingAlert from '../../modules/incoming-alert';
+
+// Popup-capable build (native module present); not imported from incoming/orderPopup to avoid a cycle.
+const supportsIncomingPopup = () => Boolean(IncomingAlert);
 
 /*
  * One method per function in the web's deliveryAPI / authService
@@ -169,7 +173,8 @@ export const deliveryApi = {
     // A phone token goes to /mobile/save, without `platform` (that route refuses it); /save took
     // only "web" and refused the app's "android", so riders' tokens were never stored.
     if (platform === 'web') return api.post('/fcm-tokens/save', { token: String(token), platform });
-    return api.post('/fcm-tokens/mobile/save', { token: String(token) });
+    // popup: this build draws its own incoming-order popup, so offers come data-only.
+    return api.post('/fcm-tokens/mobile/save', { token: String(token), ...(supportsIncomingPopup() ? { popup: true } : {}) });
   },
   removeFcmToken: (token, platform = 'android') => {
     if (!token) return Promise.reject(new Error('FCM token is required'));

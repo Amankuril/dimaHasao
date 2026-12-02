@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import IncomingAlert from '../../../modules/incoming-alert';
 import { AppState, Vibration } from 'react-native';
 import io from 'socket.io-client';
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
@@ -250,6 +251,9 @@ export const useDeliveryNotifications = () => {
   }, []);
 
   const stopAlertLoop = useCallback(() => {
+    // In front, the native incoming-order popup goes with the in-app alert. Not in the background:
+    // this loop stops itself after 10 s, and the popup must stay for the whole offer window.
+    if (AppState.currentState === 'active') IncomingAlert?.cancelAll?.();
     clearAlertLoopTimer();
     alertLoopStartedAtRef.current = 0;
     const p = playerRef.current;
