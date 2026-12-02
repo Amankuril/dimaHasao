@@ -94,4 +94,7 @@ export const fetchMyRides = async (params = {}) => {
   return asArray(body.results ?? body.rides ?? body).map(adaptRide);
 };
 
-export default { fetchMyRides, adaptRide };
+/** Rider cancels a ride that has not started (same endpoint the tracking screen uses). */
+export const cancelMyRide = async (rideId) => unwrap(await apiClient.patch(`/taxi/rides/${encodeURIComponent(rideId)}/cancel`));
+
+export default { fetchMyRides, adaptRide, cancelMyRide };

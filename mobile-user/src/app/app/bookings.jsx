@@ -14,6 +14,7 @@ import { PassQrModal } from '../../components/dh/PassQr';
 import { groupPasses } from '../../api/dh/festivalApi';
 import { cancelHotelBooking } from '../../api/dh/hotelApi';
 import { cancelTourBooking } from '../../api/dh/toursApi';
+import { cancelMyRide } from '../../api/dh/taxiApi';
 import { confirm } from '../../lib/notify';
 import { openExternal } from '../../lib/links';
 import { telHref, useContactSettings } from '../../lib/contacts';
@@ -145,6 +146,21 @@ export default function MyBookingsScreen() {
   };
 
   // A running ride goes back to live tracking; a finished one opens its receipt.
+  // A ride can be cancelled from here until the trip starts; outstation rides are
+  // often booked days ahead and had no cancel anywhere but the tracking screen (#119).
+  const RIDE_CANCELLABLE = new Set(['pending', 'searching', 'accepted', 'assigned', 'confirmed', 'scheduled', 'arriving']);
+  const cancelRide = async (booking) => {
+    const ok = await confirm('Cancel this ride?', 'Your driver (if assigned) will be told straight away.', { confirmText: 'Cancel ride', cancelText: 'Keep ride' });
+    if (!ok) return;
+    try {
+      await cancelMyRide(booking.id);
+      showToast('Ride cancelled');
+      refreshAllBookings?.();
+    } catch (error) {
+      showToast(error?.response?.data?.message || 'Could not cancel this ride. Please try again.');
+    }
+  };
+
   const openRide = (booking) => {
     if (!booking?.id) return;
     if (booking.isLive) {
@@ -193,6 +209,9 @@ export default function MyBookingsScreen() {
               <Text style={styles.trackText}>Track ride</Text>
               <Fa name="fa-solid fa-chevron-right" size={12} color={color.primary} />
             </Press>
+          ) : null}
+          {RIDE_CANCELLABLE.has(b.rawStatus) ? (
+            <SmallButton icon="fa-solid fa-xmark" title="Cancel" onPress={() => cancelRide(b)} />
           ) : null}
           <SmallButton icon="fa-solid fa-phone" title="Call driver" disabled={!b.driverPhone} onPress={() => (b.driverPhone ? openExternal(`tel:${b.driverPhone}`) : showToast('No driver assigned yet'))} />
         </View>

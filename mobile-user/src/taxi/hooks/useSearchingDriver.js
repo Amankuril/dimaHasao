@@ -14,6 +14,7 @@ import { toHistorySafeState } from '../utils/historyState'
 import { getTaxiUserRoutePrefix } from '../utils/routePrefix'
 import { sessionStore } from '../../lib/storage'
 import { BackHandler } from 'react-native'
+import { useIsFocused } from 'expo-router'
 
 const LuxuryIcon = require('../../../assets/taxi/icons/Luxury.webp')
 const PremiumIcon = require('../../../assets/taxi/icons/Premium.webp')
@@ -149,6 +150,7 @@ const formatScheduledDateTime = (value) => {
 const buildHistoryState = (value) => toHistorySafeState(value) || {};
 
 export function useSearchingDriver() {
+  const isFocused = useIsFocused();
   const navigate = useNavigate();
   const location = useLocation();
   const routeState = useMemo(() => location.state || {}, [location.state]);
@@ -642,7 +644,11 @@ export function useSearchingDriver() {
   }, [navigate, userHomeRoute]);
 
   useEffect(() => {
-    if (!isSearching || trackingStartedRef.current) {
+    // Only while this screen is the one on show. It stays mounted under the rest
+    // of the app (a scheduled outstation ride keeps searching for hours), and the
+    // unguarded listener swallowed the phone's back button everywhere and
+    // cancelled the ride on the first press (#115, #125).
+    if (!isFocused || !isSearching || trackingStartedRef.current) {
       return undefined;
     }
 
@@ -658,7 +664,7 @@ export function useSearchingDriver() {
     return () => {
       sub.remove();
     };
-  }, [handleCancel, isSearching, searchNonce]);
+  }, [handleCancel, isFocused, isSearching, searchNonce]);
 
   const navigateAfterCancel = async (nextState = {}) => {
     const rideId = activeRideIdRef.current;

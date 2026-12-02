@@ -263,7 +263,7 @@ export default function RideComplete() {
           </View>
           <Text style={styles.overlayTitle} accessibilityRole="header">Thanks for rating your driver</Text>
           <Text style={styles.overlayBody}>Your feedback has been saved successfully.</Text>
-          <Button title="Continue" fullWidth={false} onPress={() => navigate(routeHome, { replace: true })} style={{ marginTop: space.sm, minWidth: 200 }} />
+          <Button title="Continue" fullWidth={false} onPress={() => navigate(routeHome, { replace: true })} style={{ marginTop: space.sm, minWidth: 200, alignSelf: 'center' }} />
         </View>
       </Modal>
     </View>

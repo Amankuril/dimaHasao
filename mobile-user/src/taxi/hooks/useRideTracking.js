@@ -412,7 +412,15 @@ export function useRideTracking() {
   const navigate = useNavigate();
   const location = useLocation();
   const storedRide = useMemo(() => getCurrentRide(), []);
-  const state = useMemo(() => location.state || storedRide || {}, [location.state, storedRide]);
+  // My Bookings opens tracking with ?rideId= and no route state. Only the ride
+  // stored as "current" was read, so a scheduled outstation ride (never the
+  // current one) had no id and the screen bounced to the home page (#118).
+  const paramRideId = useMemo(() => new URLSearchParams(location.search || '').get('rideId') || '', [location.search]);
+  const state = useMemo(() => {
+    if (location.state) return location.state;
+    if (paramRideId && String(storedRide?.rideId || '') !== paramRideId) return { rideId: paramRideId };
+    return storedRide || (paramRideId ? { rideId: paramRideId } : {});
+  }, [location.state, paramRideId, storedRide]);
   const { isLoaded, loadError } = useBaseGoogleMapsLoader();
   const routePrefix = getTaxiUserRoutePrefix(location.pathname);
   const routeHome = routePrefix;
