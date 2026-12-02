@@ -34,6 +34,7 @@ import {
   StatusBadge,
 } from '../../../../admin/ui';
 import { Button, Div, Input, P, Span, Icon as UiIcon } from '../../../../components/web';
+import { isFoodItemEnabled, useFoodFeatures } from '../../../../lib/foodFeatures';
 const FOOD_TOGGLES = [
   {
     key: 'cod_enabled',
@@ -93,6 +94,7 @@ const Switch = ({ checked, onChange, disabled, label }) => (
   </Button>
 );
 const ToggleManagement = () => {
+  const foodFeatures = useFoodFeatures(); // Global admin -> Developer hides switched-off food flows
   const [loading, setLoading] = useState(true);
   const [denied, setDenied] = useState(false);
   const [savingKey, setSavingKey] = useState(null);
@@ -288,7 +290,7 @@ const ToggleManagement = () => {
             onRetry={load}
           />
         ) : (
-          FOOD_TOGGLES.map(({ key, label, hint }, i, a) => (
+          FOOD_TOGGLES.filter((t) => isFoodItemEnabled(foodFeatures, t)).map(({ key, label, hint }, i, a) => (
             <Div key={key} className={`flex-row items-center gap-3 pb-3 ${i === a.length - 1 ? '' : 'border-b border-slate-100'}`}>
               <Div className="flex-1 min-w-0">
                 <P className="text-sm font-semibold text-slate-900" numberOfLines={2}>

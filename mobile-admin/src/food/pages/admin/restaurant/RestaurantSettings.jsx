@@ -5,6 +5,7 @@ import { adminAPI } from '../../../../api/food';
 import { toast } from '../../../../lib/notify';
 import { Button, Div, Icon as UiIcon, Input, Span } from '../../../../components/web';
 import { AdminPage, PageHeader, Card, SectionTitle, Field, LoadingState, INPUT, BTN_PRIMARY, BTN_TEXT_PRIMARY, useLayoutWidth } from '../../../../admin/ui';
+import { useFoodFeatures } from '../../../../lib/foodFeatures';
 const MIN_MINUTES = 1;
 const MAX_MINUTES = 60;
 const clampMinutesString = (value) => {
@@ -34,6 +35,7 @@ const sanitizeMinutesInput = (value) => {
   return withoutLeadingZeros;
 };
 export default function RestaurantSettings() {
+  const foodFeatures = useFoodFeatures(); // Global admin -> Developer hides switched-off food flows
   const [loading, setLoading] = useState(true);
   const [savingDelivery, setSavingDelivery] = useState(false);
   const [savingTakeaway, setSavingTakeaway] = useState(false);
@@ -183,6 +185,7 @@ export default function RestaurantSettings() {
               </Button>
             </Div>
 
+            {foodFeatures.takeaway ? (
             <Div className="flex-1 rounded-xl border border-slate-200 p-4 gap-3">
               <Div className="flex-row items-center gap-2">
                 <UiIcon as={ShoppingBag} size={16} className="text-blue-600" />
@@ -213,6 +216,7 @@ export default function RestaurantSettings() {
                 <Span className={BTN_TEXT_PRIMARY}>{savingTakeaway ? 'Saving\u2026' : 'Save settings'}</Span>
               </Button>
             </Div>
+            ) : null}
           </Div>
         </Card>
       )}

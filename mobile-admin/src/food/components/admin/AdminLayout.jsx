@@ -10,6 +10,7 @@ import { getCurrentUser, getModuleToken, setAuthData, getModuleRefreshToken } fr
 import { canAccessPath, getFirstAllowedPath, isSubAdmin } from '../../utils/subAdminPermissions';
 import { Button, Div, Main, Span, Icon as UiIcon } from '../../../components/web';
 import { router } from 'expo-router';
+import { foodFeatureForPath, useFoodFeatures } from '../../../lib/foodFeatures';
 const debugError = () => {};
 export default function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -21,6 +22,7 @@ export default function AdminLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const user = getCurrentUser('admin');
+  const foodFeatures = useFoodFeatures();
 
   // Keep SUB_ADMIN permissions in sync (so permission changes apply without re-login)
   useEffect(() => {
@@ -93,6 +95,12 @@ export default function AdminLayout() {
   const handleCollapseChange = (collapsed) => {
     setIsSidebarCollapsed(collapsed);
   };
+
+  // Dining / takeaway / multi-order pages switched off in Global admin -> Developer cannot be opened by URL.
+  const blockedFoodFeature = foodFeatureForPath(location.pathname);
+  if (blockedFoodFeature && foodFeatures[blockedFoodFeature] === false) {
+    return <Navigate to="/admin/food" replace />;
+  }
 
   // Block SUB_ADMIN from routes they don't have permission for
   const latestUser = getCurrentUser('admin') || user;

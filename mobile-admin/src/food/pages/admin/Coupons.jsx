@@ -29,8 +29,10 @@ import {
   useLayoutWidth,
 } from '../../../admin/ui';
 import { Button, Div, Form, Input, Option, ScrollDiv, Select, Span, Icon as UiIcon } from '../../../components/web';
+import { useFoodFeatures } from '../../../lib/foodFeatures';
 const debugError = (...args) => {};
 export default function Coupons() {
+  const foodFeatures = useFoodFeatures(); // Global admin -> Developer hides switched-off food flows
   const pageRef = useRef(null);
   const { tablet, columns } = useLayoutWidth();
   const [searchQuery, setSearchQuery] = useState('');
@@ -441,7 +443,7 @@ export default function Coupons() {
                   <Select value={formData.couponType} onChange={(e) => handleFormChange('couponType', e.target.value)} className={INPUT}>
                     <Option value="all">Both</Option>
                     <Option value="delivery">Delivery</Option>
-                    <Option value="takeaway">Takeaway</Option>
+                    {foodFeatures.takeaway ? <Option value="takeaway">Takeaway</Option> : null}
                   </Select>
                 </Field>
 

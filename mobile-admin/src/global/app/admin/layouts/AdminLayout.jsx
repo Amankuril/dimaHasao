@@ -9,7 +9,8 @@
  * differs per module does not.
  */
 import React from 'react';
-import { ShieldCheck, LifeBuoy, BarChart3, UserCog, ScrollText, Palette, ToggleRight, KeyRound } from 'lucide-react-native';
+import { ShieldCheck, LifeBuoy, BarChart3, UserCog, ScrollText, Palette, ToggleRight, KeyRound, Code2 } from 'lucide-react-native';
+import { getUnifiedAdminProfile } from '../../../../admin/session';
 // The rail is the same markup as the Tours & Festivals panel's on the web.
 import PanelShell from '../../../../tours/app/admin/layouts/PanelShell';
 
@@ -25,5 +26,12 @@ const MENU_ITEMS = [
   { icon: BarChart3, label: 'Reports', path: `${BASE}/reports` },
 ];
 
-const AdminLayout = () => <PanelShell menuItems={MENU_ITEMS} panelLabel="Global Admin" title="Global Settings" />;
+// Shown only to isDeveloper accounts (scripts/seed-dev-admin.js); the server
+// refuses everyone else on /admin/developer/* as well.
+const DEVELOPER_ITEM = { icon: Code2, label: 'Developer: Feature Flags', path: `${BASE}/developer` };
+
+const AdminLayout = () => {
+  const isDeveloper = getUnifiedAdminProfile()?.isDeveloper === true;
+  return <PanelShell menuItems={isDeveloper ? [...MENU_ITEMS, DEVELOPER_ITEM] : MENU_ITEMS} panelLabel="Global Admin" title="Global Settings" />;
+};
 export default AdminLayout;

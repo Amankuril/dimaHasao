@@ -25,6 +25,7 @@ import {
   BTN_TEXT_SECONDARY,
 } from '../../../../admin/ui';
 import { window } from '../../../../lib/webShim';
+import { useFoodFeatures } from '../../../../lib/foodFeatures';
 const MAX_TOP = 10;
 // Remembers the admin's selected zone across refreshes (cleared on logout).
 const ZONE_KEY = 'top_restaurants_selected_zone';
@@ -47,6 +48,7 @@ const serializeRanks = (rankMap) =>
     .join('|');
 
 export default function TopRestaurants() {
+  const foodFeatures = useFoodFeatures(); // Global admin -> Developer hides switched-off food flows
   const [activeTab, setActiveTab] = useState('delivery'); // 'delivery' | 'takeaway'
   const [zones, setZones] = useState([]);
   const [selectedZone, setSelectedZone] = useState('');
@@ -373,7 +375,7 @@ export default function TopRestaurants() {
 
       <Card className="mb-4">
         <Div className="flex-row flex-wrap gap-2 mb-3 rounded-lg border border-slate-200 bg-slate-100 p-1">
-          {tabs.map((t) => {
+          {tabs.filter((t) => t.key !== 'takeaway' || foodFeatures.takeaway).map((t) => {
             const Icon = t.icon;
             const active = activeTab === t.key;
             return (

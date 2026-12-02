@@ -21,6 +21,7 @@ import { toast } from '../../../../lib/notify';
 import { EMAIL_REGEX } from '../../../../lib/emailValidation';
 import { objectUrl, pickImage } from '../../../../lib/files';
 import { Button as HButton, Div, Img, Input, Option, P, ScrollDiv, Select, Span, Icon as UiIcon } from '../../../../components/web';
+import { useFoodFeatures } from '../../../../lib/foodFeatures';
 const debugLog = (...args) => {};
 const debugWarn = (...args) => {
   console.warn(...args);
@@ -183,6 +184,7 @@ const clearAllFilesFromDB = async () => {
   await Promise.all(keys.map((key) => deleteFileFromDB(key)));
 };
 export default function AddRestaurant() {
+  const foodFeatures = useFoodFeatures(); // Global admin -> Developer hides switched-off food flows
   const { columns } = useLayoutWidth();
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
@@ -1300,6 +1302,7 @@ export default function AddRestaurant() {
             </Div>
           </Field>
 
+          {foodFeatures.takeaway ? (
           <Div className="flex-row items-center gap-3 p-3 rounded-lg border border-slate-200 bg-slate-50">
             <Div className="flex-1">
               <P className="text-sm font-semibold text-slate-900">Takeaway (pickup)</P>
@@ -1315,6 +1318,7 @@ export default function AddRestaurant() {
               }
             />
           </Div>
+          ) : null}
         </Div>
       </Card>
     </Div>
