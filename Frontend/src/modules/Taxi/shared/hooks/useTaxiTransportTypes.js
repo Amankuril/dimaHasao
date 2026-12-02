@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import api from '../api/axiosInstance';
+import { filterTaxiOptions, useTaxiFeatures } from '../taxiFeatures';
 
 export const useTaxiTransportTypes = ({ enabled = true } = {}) => {
   const [transportTypes, setTransportTypes] = useState([]);
@@ -38,5 +39,7 @@ export const useTaxiTransportTypes = ({ enabled = true } = {}) => {
     return undefined;
   }, [enabled]);
 
-  return { transportTypes, loading, error };
+  // Transport types of a switched-off flow (Developer -> Feature flags: 'delivery', 'pooling') are not offered.
+  const taxiFeatures = useTaxiFeatures();
+  return { transportTypes: filterTaxiOptions(taxiFeatures, transportTypes), loading, error };
 };

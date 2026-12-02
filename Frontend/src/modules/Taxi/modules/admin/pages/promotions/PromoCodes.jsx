@@ -22,6 +22,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { API_BASE_URL } from '../../../../shared/api/runtimeConfig';
+import { filterTaxiOptions, useTaxiFeatures } from '../../../../shared/taxiFeatures';
 
 const BASE = API_BASE_URL + '/admin/promos';
 const LIST_PATH = '/taxi/admin/promotions/promo-codes';
@@ -254,6 +255,7 @@ const getStatusInfo = (promo) => {
 };
 
 const PromoCodes = () => {
+  const taxiFeatures = useTaxiFeatures(); // Developer -> Feature flags hides switched-off flows' options
   const navigate = useNavigate();
   const location = useLocation();
   const { id } = useParams();
@@ -554,7 +556,7 @@ const PromoCodes = () => {
                       className={inputClass}
                     >
                       <option value="">All transport types</option>
-                      {PROMO_TRANSPORT_OPTIONS.map((option) => (
+                      {filterTaxiOptions(taxiFeatures, PROMO_TRANSPORT_OPTIONS).map((option) => (
                         <option key={option.value} value={option.value}>
                           {option.label}
                         </option>
@@ -729,7 +731,7 @@ const PromoCodes = () => {
                       className={inputClass}
                     >
                       <option value="">Select</option>
-                      {PROMO_TRANSPORT_OPTIONS.map((option) => (
+                      {filterTaxiOptions(taxiFeatures, PROMO_TRANSPORT_OPTIONS).map((option) => (
                         <option key={option.value} value={option.value}>
                           {option.label}
                         </option>

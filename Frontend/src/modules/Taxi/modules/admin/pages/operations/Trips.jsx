@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Filter, MoreVertical, Search, Loader2, ChevronRight, Menu, X, Eye, UserPlus, MapPin, XCircle, FileText } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { adminService } from '../../services/adminService';
+import { filterTaxiOptions, useTaxiFeatures } from '../../../../shared/taxiFeatures';
 
 const STATUS_STYLES = {
   CANCELLED: 'bg-red-100 text-red-700',
@@ -268,6 +269,7 @@ const ActionMenu = ({ row, onViewDetails, onPrintInvoice }) => {
 };
 
 const Trips = () => {
+  const taxiFeatures = useTaxiFeatures(); // Developer -> Feature flags hides switched-off flows' options
   const [selectedTrip, setSelectedTrip] = useState(null);
   const [activeTab, setActiveTab] = useState('All');
   const [searchInput, setSearchInput] = useState('');
@@ -491,7 +493,7 @@ const Trips = () => {
                     <option value="taxi">Taxi</option>
                     <option value="auto">Auto</option>
                     <option value="bike">Bike</option>
-                    <option value="bus">Bus</option>
+                    {taxiFeatures.bus ? <option value="bus">Bus</option> : null}
                   </select>
                 </div>
                 

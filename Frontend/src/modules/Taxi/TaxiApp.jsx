@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import api from './shared/api/axiosInstance';
 import { socketService } from './shared/api/socket';
 import { SettingsProvider, useSettings } from './shared/context/SettingsContext';
+import { useTaxiFeatures } from './shared/taxiFeatures';
 import { UserThemeProvider } from './shared/context/UserThemeContext';
 import AppAutoUpdater from './modules/shared/components/AppAutoUpdater';
 import { addRealtimeNotification } from './modules/user/utils/realtimeNotificationStore';
@@ -58,6 +59,13 @@ const SupportTicketDetail = lazy(() => import('./modules/user/pages/support/Supp
 const DeleteAccount = lazy(() => import('./modules/user/pages/profile/DeleteAccount'));
 
 // Phase 4 — Cab/Intercity/Bus flows
+
+/** A flow switched off in Taxi admin -> Developer -> Feature Flags cannot be opened by URL: back to taxi home. */
+function TaxiFeatureGate({ feature, children }) {
+  const flags = useTaxiFeatures();
+  if (flags[feature] === false) return <Navigate to="/taxi/user" replace />;
+  return children;
+}
 
 const IntercityVehicle = lazy(() => import('./modules/user/pages/intercity/IntercityVehicle'));
 const IntercityDetails = lazy(() => import('./modules/user/pages/intercity/IntercityDetails'));
@@ -179,6 +187,7 @@ const AdminGeneralSettings = lazy(() => import('./modules/admin/pages/settings/G
 const AdminTransportRideSettings = lazy(() => import('./modules/admin/pages/settings/TransportRideSettings'));
 const AdminWalletSettings = lazy(() => import('./modules/admin/pages/settings/WalletSettings'));
 const AdminTipSettings = lazy(() => import('./modules/admin/pages/settings/TipSettings'));
+const AdminFeatureFlags = lazy(() => import('./modules/admin/pages/developer/FeatureFlags'));
 const AdminAppModules = lazy(() => import('./modules/admin/pages/settings/AppModules'));
 const AdminOnboardingScreens = lazy(() => import('./modules/admin/pages/settings/OnboardingScreens'));
 const AdminPaymentGateways = lazy(() => import('./modules/admin/pages/settings/PaymentGateways'));
@@ -559,10 +568,10 @@ function TaxiApp() {
                 <Route path="support" element={<Support />} />
                 <Route path="ride/detail/:id" element={<RideDetail />} />
 
-                <Route path="intercity" element={<IntercityHome />} />
-                <Route path="intercity/vehicle" element={<IntercityVehicle />} />
-                <Route path="intercity/details" element={<IntercityDetails />} />
-                <Route path="intercity/confirm" element={<IntercityConfirm />} />
+                <Route path="intercity" element={<TaxiFeatureGate feature="outstation"><IntercityHome /></TaxiFeatureGate>} />
+                <Route path="intercity/vehicle" element={<TaxiFeatureGate feature="outstation"><IntercityVehicle /></TaxiFeatureGate>} />
+                <Route path="intercity/details" element={<TaxiFeatureGate feature="outstation"><IntercityDetails /></TaxiFeatureGate>} />
+                <Route path="intercity/confirm" element={<TaxiFeatureGate feature="outstation"><IntercityConfirm /></TaxiFeatureGate>} />
 
                 <Route path="activity" element={<Activity />} />
                 <Route path="profile" element={<Profile />} />
@@ -618,18 +627,18 @@ function TaxiApp() {
                   element={<RideDetail />}
                 />
 
-                <Route path="user/intercity" element={<IntercityHome />} />
+                <Route path="user/intercity" element={<TaxiFeatureGate feature="outstation"><IntercityHome /></TaxiFeatureGate>} />
                 <Route
                   path="user/intercity/vehicle"
-                  element={<IntercityVehicle />}
+                  element={<TaxiFeatureGate feature="outstation"><IntercityVehicle /></TaxiFeatureGate>}
                 />
                 <Route
                   path="user/intercity/details"
-                  element={<IntercityDetails />}
+                  element={<TaxiFeatureGate feature="outstation"><IntercityDetails /></TaxiFeatureGate>}
                 />
                 <Route
                   path="user/intercity/confirm"
-                  element={<IntercityConfirm />}
+                  element={<TaxiFeatureGate feature="outstation"><IntercityConfirm /></TaxiFeatureGate>}
                 />
 
                 <Route path="user/activity" element={<UserMainTabKeepAlive />} />
@@ -1055,6 +1064,7 @@ function TaxiApp() {
                   element={<AdminWalletSettings />}
                 />
                 <Route path="settings/app/tip" element={<AdminTipSettings />} />
+                <Route path="developer/feature-flags" element={<AdminFeatureFlags />} />
                 <Route
                   path="settings/app/country"
                   element={<AdminCountryManagement />}

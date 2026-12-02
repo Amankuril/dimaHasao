@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { ArrowLeft, Calendar, ChevronRight, Clock3, Info, MapPin, Users } from 'lucide-react';
 import { useSettings } from '../../../../shared/context/SettingsContext';
 import { getTaxiUserRoutePrefix } from '../../../../shared/utils/routePrefix';
+import { useTaxiFeatures } from '../../../../shared/taxiFeatures';
 
 const pad = (value) => String(value).padStart(2, '0');
 
@@ -136,6 +137,10 @@ const IntercityVehicle = () => {
 
   const [tripType, setTripType] = useState(initialTripType || 'One Way');
   const [rideMode, setRideMode] = useState(initialRideMode || 'now');
+  const { scheduling: schedulingEnabled } = useTaxiFeatures();
+  useEffect(() => {
+    if (!schedulingEnabled && rideMode === 'schedule') setRideMode('now');
+  }, [schedulingEnabled, rideMode]);
   const [travelDate, setTravelDate] = useState(
     initialRideMode === 'schedule' && initialDate && initialDate !== 'Ride Now'
       ? initialDate
@@ -380,6 +385,7 @@ const IntercityVehicle = () => {
               <Clock3 size={16} />
               Ride now
             </button>
+            {schedulingEnabled ? (
             <button
               type="button"
               onClick={() => setRideMode('schedule')}
@@ -392,6 +398,7 @@ const IntercityVehicle = () => {
               <Calendar size={16} />
               Schedule
             </button>
+            ) : null}
           </div>
 
           {rideMode === 'schedule' ? (
@@ -447,7 +454,7 @@ const IntercityVehicle = () => {
               {scheduleError ? (
                 <p className="mt-2 text-sm font-medium text-rose-500">{scheduleError}</p>
               ) : (
-                <p className="mt-2 text-xs text-slate-500">Drivers will be notified automatically around this scheduled time.</p>
+                <p className="mt-2 text-xs text-slate-500">Nearby drivers are offered the trip as soon as you book.</p>
               )}
             </div>
           ) : null}

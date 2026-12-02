@@ -15,6 +15,7 @@ import { getSupportConversations, markSupportMessagesRead } from '../../shared/c
 import { adminService } from '../services/adminService';
 import { adminSupportService } from '../../shared/services/supportTicketService';
 import { hasAdminPermission } from '../constants/adminAccess';
+import { taxiFeatureForPath, useTaxiFeatures } from '../../../shared/taxiFeatures';
 import {
   clearUnifiedAdminSession,
   getUnifiedAdminProfile,
@@ -28,6 +29,7 @@ import {
   Briefcase,
   Car,
   Bus,
+  Code2,
   ChevronDown,
   ChevronRight,
   Clock,
@@ -133,12 +135,20 @@ const readAdminProfile = () => {
   }
 };
 
-const filterSidebarItemsByAccess = (items = [], adminProfile = {}) =>
+// An item tagged `feature` shows while any of its developer flags is on.
+const isFeatureItemOn = (item, taxiFeatures) => {
+  if (!item.feature) return true;
+  const keys = Array.isArray(item.feature) ? item.feature : [item.feature];
+  return keys.some((key) => taxiFeatures?.[key] !== false);
+};
+
+const filterSidebarItemsByAccess = (items = [], adminProfile = {}, taxiFeatures = {}) =>
   items.flatMap((item) => {
+    if (!isFeatureItemOn(item, taxiFeatures)) return [];
     const selfAllowed = !item.permission || hasAdminPermission(adminProfile, item.permission);
 
     if (item.subItems) {
-      const filteredSubItems = filterSidebarItemsByAccess(item.subItems, adminProfile);
+      const filteredSubItems = filterSidebarItemsByAccess(item.subItems, adminProfile, taxiFeatures);
       if (!selfAllowed && filteredSubItems.length === 0) {
         return [];
       }
@@ -151,11 +161,12 @@ const filterSidebarItemsByAccess = (items = [], adminProfile = {}) =>
     return selfAllowed ? [item] : [];
   });
 
-const filterSidebarSectionsByAccess = (sections = [], adminProfile = {}) =>
+const filterSidebarSectionsByAccess = (sections = [], adminProfile = {}, taxiFeatures = {}) =>
   sections
+    .filter((section) => !section.developerOnly || adminProfile?.isDeveloper === true)
     .map((section) => ({
       ...section,
-      items: filterSidebarItemsByAccess(section.items || [], adminProfile),
+      items: filterSidebarItemsByAccess(section.items || [], adminProfile, taxiFeatures),
     }))
     .filter((section) => section.items.length > 0);
 
@@ -679,11 +690,11 @@ const AdminLayout = () => {
             subItems: [
               { label: 'Service location', path: '/taxi/admin/pricing/service-location', permission: 'service_locations.view' },
               { label: 'Zone', path: '/taxi/admin/pricing/zone', permission: 'zones.view' },
-              { label: 'Airport', path: '/taxi/admin/pricing/airport', permission: 'airports.view' },
+              { label: 'Airport', path: '/taxi/admin/pricing/airport', permission: 'airports.view', feature: 'airport' },
               { label: 'App modules', path: '/taxi/admin/pricing/app-modules', permission: 'settings.view' },
               { label: 'Vehicle type', path: '/taxi/admin/pricing/vehicle-type', permission: 'vehicle_types.view' },
-              { label: 'Rental package types', path: '/taxi/admin/pricing/rental-packages', permission: 'rental.view' },
-              { label: 'Package pricing', path: '/taxi/admin/pricing/package-pricing', permission: 'rental.view' },
+              { label: 'Rental package types', path: '/taxi/admin/pricing/rental-packages', permission: 'rental.view', feature: ['rental', 'outstation'] },
+              { label: 'Package pricing', path: '/taxi/admin/pricing/package-pricing', permission: 'rental.view', feature: ['rental', 'outstation'] },
               { label: 'Set price', path: '/taxi/admin/pricing/set-price', permission: 'set_prices.view' },
             ],
           },
@@ -806,14 +817,32 @@ const AdminLayout = () => {
           // },
         ],
       },
+      {
+        // Only isDeveloper accounts (scripts/seed-dev-admin.js) see this; the server
+        // refuses everyone else on /admin/developer/* as well.
+        title: 'Developer',
+        developerOnly: true,
+        items: [{ icon: Code2, label: 'Feature flags', path: '/taxi/admin/developer/feature-flags' }],
+      },
     ],
     []
   );
 
   const isAdminChatRoute = pathMatches(location.pathname, '/taxi/admin/chat');
+  const taxiFeatures = useTaxiFeatures();
+  // Pages of a switched-off flow (Developer -> Feature flags) cannot be opened by URL either.
+  const blockedAdminFeature = (() => {
+    const path = location.pathname || '';
+    if (/\/taxi\/admin\/developer(\/|$)/.test(path)) return adminProfile?.isDeveloper === true ? null : 'developer';
+    if (/\/taxi\/admin\/pricing\/(rental-packages|package-pricing)|\/set-price\/packages/.test(path)) {
+      return taxiFeatures.rental === false && taxiFeatures.outstation === false ? 'rental' : null;
+    }
+    const key = /\/taxi\/admin\//.test(path) ? taxiFeatureForPath(path) : null;
+    return key && taxiFeatures[key] === false ? key : null;
+  })();
   const sidebarSections = useMemo(
-    () => filterSidebarSectionsByAccess(adminSections, adminProfile),
-    [adminProfile, adminSections],
+    () => filterSidebarSectionsByAccess(adminSections, adminProfile, taxiFeatures),
+    [adminProfile, adminSections, taxiFeatures],
   );
   const unreadCountsByPath = useMemo(
     () => ({
@@ -1785,7 +1814,17 @@ const AdminLayout = () => {
 
         <main className="no-scrollbar flex-1 overflow-y-auto p-4 scroll-smooth lg:p-8">
           <Suspense fallback={null}>
-            <Outlet />
+            {blockedAdminFeature ? (
+              <div className="mx-auto mt-16 max-w-md rounded-xl border border-slate-200 bg-white p-8 text-center">
+                <h3 className="text-base font-semibold text-slate-800">This section is switched off</h3>
+                <p className="mt-2 text-sm text-slate-500">It belongs to a taxi flow that is not available on this platform.</p>
+                <button type="button" onClick={() => navigate('/taxi/admin/dashboard')} className="mt-5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">
+                  Back to dashboard
+                </button>
+              </div>
+            ) : (
+              <Outlet />
+            )}
           </Suspense>
         </main>
       </div>

@@ -18,6 +18,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { adminService } from '../../services/adminService';
 import { useTaxiTransportTypes } from '../../../../shared/hooks/useTaxiTransportTypes';
 import { API_BASE_URL } from '../../../../shared/api/runtimeConfig';
+import { filterTaxiOptions, useTaxiFeatures } from '../../../../shared/taxiFeatures';
 
 const serviceCategoryOptions = [
   { value: 'taxi', label: 'Taxi' },
@@ -76,6 +77,7 @@ const getVehicleTypeId = (item = {}) => String(item?._id || item?.id || '');
 const getVehicleTypeLabel = (item = {}) => item?.vehicle_type || item?.name || item?.type || 'Vehicle';
 
 const EditDriver = () => {
+  const taxiFeatures = useTaxiFeatures(); // Developer -> Feature flags hides switched-off flows' options
   const navigate = useNavigate();
   const location = useLocation();
   const { id } = useParams();
@@ -591,7 +593,7 @@ const EditDriver = () => {
               <div className="md:col-span-2">
                 <label className={labelClass}>Service categories</label>
                 <div className="flex flex-wrap gap-2 rounded-lg border border-neutral-200 bg-neutral-50 p-3">
-                  {serviceCategoryOptions.map((option) => {
+                  {filterTaxiOptions(taxiFeatures, serviceCategoryOptions).map((option) => {
                     const selected = formData.serviceCategories.includes(option.value);
                     return (
                       <button

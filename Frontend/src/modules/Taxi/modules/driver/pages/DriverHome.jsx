@@ -59,6 +59,7 @@ import {
     unlockRideRequestAlertSound,
 } from '../utils/rideRequestAlertSound';
 import { DRIVER_BRAND_LOGO, logoFallback } from '@/shared/constants/brandLogo';
+import { useTaxiFeatures } from '../../../shared/taxiFeatures';
 
 const Motion = motion;
 
@@ -651,6 +652,7 @@ const DriverHome = () => {
     const [socketStatus, setSocketStatus] = useState('offline');
     const [notificationCount, setNotificationCount] = useState(0);
     const [scheduledRideCount, setScheduledRideCount] = useState(0);
+    const taxiFeatures = useTaxiFeatures();
     const [scheduledRides, setScheduledRides] = useState([]);
     const [isScheduleSheetOpen, setIsScheduleSheetOpen] = useState(false);
     const [isScheduleLoading, setIsScheduleLoading] = useState(false);
@@ -2360,6 +2362,8 @@ const DriverHome = () => {
             <div className="fixed top-0 left-0 right-0 z-40 mx-auto max-w-md grid grid-cols-3 items-center p-4 pt-12 pointer-events-none">
                 {/* Left Side: Actions */}
                 <div className="pointer-events-auto flex items-center gap-2">
+                    {/* Scheduling off (Developer -> Feature Flags): shown only while rides booked before stay. */}
+                    {taxiFeatures.scheduling || scheduledRideCount > 0 ? (
                     <button
                         onClick={() => {
                             loadScheduledRides();
@@ -2374,6 +2378,7 @@ const DriverHome = () => {
                             </span>
                         ) : null}
                     </button>
+                    ) : null}
 
                     <button 
                         onClick={() => navigate('/taxi/driver/notifications')}

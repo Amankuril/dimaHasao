@@ -11,6 +11,7 @@ import {
 import AdminModulesKeepAlive, { AdminKeepAliveSlot } from './AdminModulesKeepAlive.jsx'
 import { isModuleAuthenticated } from '../shared/utils/moduleAuth.js'
 import ModuleShell from '../modules/DimaHasao/components/layout/ModuleShell.jsx'
+import { filterTaxiItems, useTaxiFeatures } from '../modules/Taxi/shared/taxiFeatures.js'
 
 // Lazy load the Food service module (Dima Hasao app)
 const FoodApp = lazy(() => import('../modules/Food/routes'))
@@ -100,18 +101,22 @@ const TAXI_NAV_EXTRAS = [
   { label: 'Support', icon: 'fa-solid fa-headset', path: '/taxi/user/support' },
 ]
 
-const TaxiUserShell = () => (
-  <RequireUserAuth>
-    <ModuleShell
-      title="TAXI / AUTO"
-      subtitle="Book your ride, travel with ease"
-      navExtras={TAXI_NAV_EXTRAS}
-      navExtrasTitle="Taxi & Auto"
-    >
-      <TaxiAppWrapper />
-    </ModuleShell>
-  </RequireUserAuth>
-)
+const TaxiUserShell = () => {
+  // Outstation (and other flows) switched off in Taxi admin -> Developer drop out of the nav.
+  const taxiFeatures = useTaxiFeatures()
+  return (
+    <RequireUserAuth>
+      <ModuleShell
+        title="TAXI / AUTO"
+        subtitle="Book your ride, travel with ease"
+        navExtras={filterTaxiItems(taxiFeatures, TAXI_NAV_EXTRAS)}
+        navExtrasTitle="Taxi & Auto"
+      >
+        <TaxiAppWrapper />
+      </ModuleShell>
+    </RequireUserAuth>
+  )
+}
 
 const RedirectToFood = () => {
   const location = useLocation()

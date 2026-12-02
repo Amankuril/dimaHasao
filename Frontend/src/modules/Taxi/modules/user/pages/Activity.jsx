@@ -29,6 +29,7 @@ import {
 } from '../services/currentRideService';
 import { CalendarClock, Clock3, MapPin, ShieldCheck, User, ChevronRight } from 'lucide-react';
 import { getTaxiUserRoutePrefix } from '../../../shared/utils/routePrefix';
+import { useTaxiFeatures } from '../../../shared/taxiFeatures';
 
 const getCurrentRideIcon = (ride) => {
   const customIcon = String(
@@ -233,6 +234,7 @@ const buildRentalActivityState = (booking) => ({
 });
 
 const Activity = () => {
+  const taxiFeatures = useTaxiFeatures();
   const [activeTab, setActiveTab] = useState('All');
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -532,7 +534,7 @@ const Activity = () => {
       isDark ? 'bg-slate-950 text-white' : 'bg-slate-50 text-slate-900'
     }`}>
       <ActivityHeader helperText={helperText} onBack={() => navigate(-1)} />
-      <ActivityTabs tabs={TABS} activeTab={activeTab} onChange={setActiveTab} />
+      <ActivityTabs tabs={TABS.filter((tab) => (tab === 'Outstation' ? taxiFeatures.outstation : tab === 'Scheduled' ? taxiFeatures.scheduling : true))} activeTab={activeTab} onChange={setActiveTab} />
 
       <div className="flex-1 px-4 py-4">
         {/* Dynamic Active Ride Card (Rides / Activity Page - Current Ride section) */}

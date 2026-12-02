@@ -13,6 +13,7 @@ import { clearCurrentRide } from '../services/currentRideService';
 import { socketService } from '../../../shared/api/socket';
 import api from '../../../shared/api/axiosInstance';
 import { useUserTheme } from '../../../shared/context/UserThemeContext';
+import { filterTaxiItems, useTaxiFeatures } from '../../../shared/taxiFeatures';
 
 const MotionDiv = motion.div;
 const MotionButton = motion.button;
@@ -65,6 +66,7 @@ const menuSections = [
 ];
 
 const Profile = () => {
+  const taxiFeatures = useTaxiFeatures(); // hides Bus Tickets while Bus is switched off
   const navigate = useNavigate();
   const { theme } = useUserTheme();
   const isDark = theme === 'dark';
@@ -367,7 +369,7 @@ const Profile = () => {
                 }}
                 className="rounded-[32px] border shadow-sm overflow-hidden divide-y divide-slate-200/50 dark:divide-zinc-800/60 transition-colors duration-300"
               >
-                {section.items.map((item, iIdx) => (
+                {filterTaxiItems(taxiFeatures, section.items).map((item, iIdx) => (
                   <MotionButton
                     key={iIdx}
                     whileTap={{ backgroundColor: isDark ? '#121824' : '#F8FAFC' }}

@@ -25,6 +25,7 @@ import BusIcon from '../../../../assets/icons/bus.png';
 import MiniBusIcon from '../../../../assets/icons/mini_bus.png';
 import { DEFAULT_COORDS, DEFAULT_PLACE } from '../../constants/districtPlaces';
 import { getTaxiUserRoutePrefix } from '../../../../shared/utils/routePrefix';
+import { useTaxiFeatures } from '../../../../shared/taxiFeatures';
 
 const MAP_CONTAINER_STYLE = { width: '100%', height: '100%' };
 const SELECT_VEHICLE_MAP_OPTIONS = {
@@ -1155,6 +1156,11 @@ const SelectVehicle = () => {
   const [applyingPromoCode, setApplyingPromoCode] = useState('');
   const [appliedPromo, setAppliedPromo] = useState(null);
   const [rideMode, setRideMode] = useState(() => (location.state?.rideMode === 'schedule' ? 'schedule' : 'now'));
+  // Scheduling switched off in Taxi admin -> Developer: no "Later", and a carried-in schedule is dropped.
+  const { scheduling: schedulingEnabled } = useTaxiFeatures();
+  useEffect(() => {
+    if (!schedulingEnabled && rideMode === 'schedule') setRideMode('now');
+  }, [schedulingEnabled, rideMode]);
   const [scheduledAt, setScheduledAt] = useState(() => (
     location.state?.scheduledAt ? String(location.state.scheduledAt).slice(0, 16) : getMinScheduledDateTime()
   ));
@@ -2218,6 +2224,7 @@ const SelectVehicle = () => {
                 </div>
               </div>
             </div>
+            {schedulingEnabled ? (
             <button
               type="button"
               onClick={() => openPicker(scheduledAtInputRef)}
@@ -2230,6 +2237,7 @@ const SelectVehicle = () => {
               <Clock3 size={14} strokeWidth={2.2} />
               <span className="mt-1">{rideMode === 'schedule' ? 'Later' : 'Now'}</span>
             </button>
+            ) : null}
           </div>
         </div>
 

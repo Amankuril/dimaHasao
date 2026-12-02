@@ -39,6 +39,7 @@ import MapBackground from '../../../../assets/map_image.png';
 import trucksImg from '@/assets/images/delivery/trucks.png';
 import bikeImg from '@/assets/images/delivery/bike.png';
 import moversImg from '@/assets/images/delivery/movers.png';
+import { filterTaxiOptions, useTaxiFeatures } from '../../../../shared/taxiFeatures';
 
 const inputClass = 'w-full rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm text-neutral-800 outline-none transition-colors focus:border-[#0a4d2b] focus:ring-2 focus:ring-yellow-100';
 const labelClass = 'mb-2 block text-[12px] font-medium text-neutral-700';
@@ -380,6 +381,7 @@ const VehicleMultiSelect = ({
 };
 
 const VehicleType = ({ mode: propMode }) => {
+  const taxiFeatures = useTaxiFeatures(); // Developer -> Feature flags hides switched-off flows' options
   const navigate = useNavigate();
   const { id } = useParams();
   const isEditor = propMode === 'create' || propMode === 'edit';
@@ -848,7 +850,7 @@ const VehicleType = ({ mode: propMode }) => {
               </button>
               {isTransportTypeMenuOpen ? (
                 <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-20 overflow-hidden rounded-xl border border-neutral-900/[0.08] bg-white">
-                  {transportTypeOptions.map((t) => {
+                  {filterTaxiOptions(taxiFeatures, transportTypeOptions).map((t) => {
                     const selected = t.name === formData.transport_type;
 
                     return (

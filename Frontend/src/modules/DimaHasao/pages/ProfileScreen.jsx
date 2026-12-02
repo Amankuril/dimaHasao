@@ -12,6 +12,7 @@ import {
   VEG_MODE_OPTION_KEY,
 } from '@/shared/components/app/moduleSections';
 import { motion, AnimatePresence } from 'framer-motion';
+import { filterTaxiItems, useTaxiFeatures } from '@/modules/Taxi/shared/taxiFeatures';
 
 /** Food's three Veg Mode states, in the order they are offered. */
 const VEG_CHOICES = [
@@ -30,6 +31,7 @@ const readVegChoice = () => {
 };
 
 export const ProfileScreen = () => {
+  const taxiFeatures = useTaxiFeatures();
   const { user, login, logout, favorites, bookings, showToast } = useBooking();
   const [selectedLang, setSelectedLang] = useState('English');
   const [isEditing, setIsEditing] = useState(false);
@@ -179,7 +181,7 @@ export const ProfileScreen = () => {
             <ModuleAccordion
               key={section.id}
               section={section}
-              rows={section.account}
+              rows={filterTaxiItems(taxiFeatures, section.account)}
               onNavigate={hostNavigate}
               renderControl={renderVegControl}
             />

@@ -28,6 +28,7 @@ import { useAppGoogleMapsLoader, HAS_VALID_GOOGLE_MAPS_KEY, DISTRICT_CENTER } fr
 import toast from 'react-hot-toast';
 import usePlatformSettings from '@/shared/hooks/usePlatformSettings';
 import { getTaxiUserRoutePrefix } from '../../../../shared/utils/routePrefix';
+import { useTaxiFeatures } from '../../../../shared/taxiFeatures';
 
 const normalizeSearchValue = (value) => String(value || '').trim().toLowerCase();
 
@@ -82,6 +83,8 @@ const getLatLngCacheKey = (coords, precision = 5) =>
   `${Number(coords?.lat || 0).toFixed(precision)},${Number(coords?.lng || 0).toFixed(precision)}`;
 
 const IntercityHome = () => {
+  // Scheduling switched off in Taxi admin -> Developer: outstation trips start now; no trip-start picker.
+  const { scheduling: schedulingEnabled } = useTaxiFeatures();
   const navigate = useNavigate();
   const location = useLocation();
   const routePrefix = getTaxiUserRoutePrefix(location.pathname);
@@ -586,9 +589,9 @@ const IntercityHome = () => {
         fromCity: effectiveFromCity,
         toCity: flowPackage.destination,
         tripType,
-        rideMode: 'schedule',
+        rideMode: schedulingEnabled ? 'schedule' : 'now',
         date: travelDate,
-        scheduledAt: combinedScheduledAt.toISOString(),
+        scheduledAt: schedulingEnabled ? combinedScheduledAt.toISOString() : null,
         selectedPackages: [flowPackage],
         pickupAddress,
         pickupCoords
@@ -925,6 +928,7 @@ const IntercityHome = () => {
           </div>
 
           {/* TRIP START Picker */}
+          {schedulingEnabled ? (
           <div
             onClick={triggerDateTimePicker}
             className="mt-4 p-4 rounded-2xl bg-[#EBF5FC] border border-[#D5E6F3] flex items-center gap-4 cursor-pointer hover:bg-[#E2F0FA] transition-colors group relative"
@@ -951,6 +955,7 @@ const IntercityHome = () => {
               className="absolute pointer-events-none opacity-0 inset-0 w-full h-full"
             />
           </div>
+          ) : null}
 
           {/* EXPLORE CABS Button */}
           <button

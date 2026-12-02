@@ -25,6 +25,7 @@ import {
 } from '../../services/registrationService';
 import OnboardingShell from './OnboardingShell';
 import { ChipGroup, Field, SelectField } from './OnboardingFields';
+import { useTaxiFeatures } from '../../../../shared/taxiFeatures';
 
 const unwrap = (response) => response?.data?.data || response?.data || response;
 const listOf = (payload) =>
@@ -55,6 +56,7 @@ const PLATE_PATTERNS = [
 const currentYear = new Date().getFullYear();
 
 export default function StepVehicle() {
+  const taxiFeatures = useTaxiFeatures();
   const navigate = useNavigate();
   const session = getStoredDriverRegistrationSession();
   const phone = String(session.phone || '').replace(/\D/g, '').slice(-10);
@@ -242,7 +244,7 @@ export default function StepVehicle() {
           label={labelFor('serviceCategories', 'Trips you will take')}
           value={form.serviceCategories[0] || ''}
           onChange={(value) => set('serviceCategories')([value])}
-          options={SERVICE_CATEGORIES}
+          options={SERVICE_CATEGORIES.filter((c) => c.value !== 'outstation' || taxiFeatures.outstation)}
           columns={2}
         />
 

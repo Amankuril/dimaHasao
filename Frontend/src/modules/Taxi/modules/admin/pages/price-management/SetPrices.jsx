@@ -36,6 +36,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { API_BASE_URL } from '../../../../shared/api/runtimeConfig';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { adminService } from '../../services/adminService';
+import { filterTaxiOptions, useTaxiFeatures } from '../../../../shared/taxiFeatures';
 
 const inputClass = "w-full border border-neutral-200 rounded-md px-2 py-0.5 text-xs text-neutral-800 bg-white hover:border-neutral-200 focus:border-neutral-400 focus:ring-1 focus:ring-[#0a4d2b]/30 transition-colors outline-none shadow-sm";
 const labelClass = "block text-xs font-medium text-neutral-700 mb-0";
@@ -243,6 +244,7 @@ const initialFormState = {
 };
 
 const SetPrices = ({ mode }) => {
+  const taxiFeatures = useTaxiFeatures(); // Developer -> Feature flags hides switched-off flows' options
   const navigate = useNavigate();
   const location = useLocation();
   const { id } = useParams();
@@ -594,8 +596,8 @@ const SetPrices = ({ mode }) => {
                         >
                           <option value="">All transport types</option>
                           <option value="taxi">Taxi</option>
-                          <option value="delivery">Delivery</option>
-                          <option value="pooling">Pooling</option>
+                          {taxiFeatures.parcel ? <option value="delivery">Delivery</option> : null}
+                          {taxiFeatures.pooling ? <option value="pooling">Pooling</option> : null}
                           <option value="both">Both</option>
                         </select>
                         <ChevronDown size={14} className="absolute right-4 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none" />
@@ -938,24 +940,28 @@ const SetPrices = ({ mode }) => {
                         <input type="number" min="0" required className={inputClass + " py-1"} value={formData.free_waiting_after} onChange={e => setFormData(p=>({...p, free_waiting_after: clampNonNegativeInput('free_waiting_after', e.target.value)}))} />
                      </div>
                      <div className="col-span-full grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-2 gap-y-1 pt-1 border-t border-neutral-100 mt-1">
+                        {taxiFeatures.airport ? (
                         <div className="flex items-center gap-1">
                            <input type="checkbox" className="w-3 h-3 rounded border-neutral-300" checked={formData.enable_airport_ride} onChange={e => setFormData(p=>({...p, enable_airport_ride: e.target.checked}))} />
                            <span className="text-xs font-medium text-neutral-700">Airport ride</span>
                         </div>
+                        ) : null}
+                        {taxiFeatures.outstation ? (
                         <div className="flex items-center gap-1">
                            <input type="checkbox" className="w-3 h-3 rounded border-neutral-300" checked={formData.enable_outstation_ride} onChange={e => setFormData(p=>({...p, enable_outstation_ride: e.target.checked}))} />
                            <span className="text-xs font-medium text-neutral-700">Outstation ride</span>
                         </div>
+                        ) : null}
                      </div>
 
-                     {formData.enable_airport_ride && (
+                     {formData.enable_airport_ride && taxiFeatures.airport && (
                         <div className="col-span-1 sm:col-span-2 md:col-span-4 lg:col-span-6 flex gap-2">
                            <div className="flex-1"><label className={labelClass}>Airport surge</label><input type="number" className={inputClass + " py-1"} value={formData.airport_surge} onChange={e => setFormData(p=>({...p, airport_surge: e.target.value}))} /></div>
                            <div className="flex-1"><label className={labelClass}>Support fee</label><input type="number" className={inputClass + " py-1"} value={formData.support_airport_fee} onChange={e => setFormData(p=>({...p, support_airport_fee: e.target.value}))} /></div>
                         </div>
                      )}
 
-                     {formData.enable_outstation_ride && (
+                     {formData.enable_outstation_ride && taxiFeatures.outstation && (
                         <div className="col-span-1 sm:col-span-2 md:col-span-4 lg:col-span-6 flex gap-2">
                            <div className="flex-1"><label className={labelClass}>Out. Base</label><input type="number" className={inputClass + " py-1"} value={formData.outstation_base_price} onChange={e => setFormData(p=>({...p, outstation_base_price: e.target.value}))} /></div>
                            <div className="flex-1"><label className={labelClass}>Out. Dist</label><input type="number" className={inputClass + " py-1"} value={formData.outstation_base_distance} onChange={e => setFormData(p=>({...p, outstation_base_distance: e.target.value}))} /></div>

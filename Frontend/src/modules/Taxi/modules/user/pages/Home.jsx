@@ -190,6 +190,7 @@ import {
   saveCurrentRide,
   clearCurrentRide,
 } from '../services/currentRideService';
+import { filterTaxiItems, isTaxiItemEnabled, useTaxiFeatures } from '../../../shared/taxiFeatures';
 
 const Motion = motion;
 const ACTIVE_RIDE_SYNC_INTERVAL_MS = 15000;
@@ -556,6 +557,8 @@ const RecentLocationsList = ({ routePrefix }) => {
 
 const Home = () => {
   const navigate = useNavigate();
+  // Developer -> Feature Flags: banners, explore and go-places cards of switched-off flows are hidden.
+  const taxiFeatures = useTaxiFeatures();
   const location = useLocation();
   const { settings, loading: settingsLoading } = useSettings();
   const { theme } = useUserTheme();
@@ -703,9 +706,9 @@ const Home = () => {
     if (!Array.isArray(rawBanners)) return [];
     return rawBanners.filter(b => {
       const imageSrc = b.uploadedImage || b.imageUrl || b.image || b.bannerImage || b.thumbnail || b.url;
-      return b.status !== false && b.status !== 'inactive' && imageSrc;
+      return b.status !== false && b.status !== 'inactive' && imageSrc && isTaxiItemEnabled(taxiFeatures, b);
     });
-  }, [rawBanners]);
+  }, [rawBanners, taxiFeatures]);
 
   useEffect(() => {
     setCurrentPromoIndex(0);
@@ -1174,7 +1177,7 @@ const Home = () => {
       return null;
     }
 
-    const cards = uiSettings?.explore || defaultSettings.explore;
+    const cards = filterTaxiItems(taxiFeatures, uiSettings?.explore || defaultSettings.explore);
     const activeCards = cards
       .filter(c => c.status === 'active' || c.status === true)
       .sort((a, b) => Number(a.order || 0) - Number(b.order || 0));
@@ -1389,7 +1392,7 @@ const Home = () => {
       return null;
     }
 
-    const cards = uiSettings?.goPlaces || defaultSettings.goPlaces;
+    const cards = filterTaxiItems(taxiFeatures, uiSettings?.goPlaces || defaultSettings.goPlaces);
     const activeCards = cards
       .filter(c => c.status === 'active' || c.status === true)
       .sort((a, b) => Number(a.order || 0) - Number(b.order || 0));
@@ -1598,7 +1601,7 @@ const Home = () => {
 
   const exploreSection = useMemo(() => {
     return renderExploreSection();
-  }, [uiSettings?.explore, uiSettings?.homeSections?.enableExplore, isDark, settingsLoading]);
+  }, [uiSettings?.explore, uiSettings?.homeSections?.enableExplore, isDark, settingsLoading, taxiFeatures]);
 
   const promoBanner = useMemo(() => {
     return renderPromoBanner();
@@ -1606,7 +1609,7 @@ const Home = () => {
 
   const goPlacesSection = useMemo(() => {
     return renderGoPlacesSection();
-  }, [uiSettings?.goPlaces, uiSettings?.homeSections?.enableGoPlaces, isDark, settingsLoading]);
+  }, [uiSettings?.goPlaces, uiSettings?.homeSections?.enableGoPlaces, isDark, settingsLoading, taxiFeatures]);
 
   const footerSection = useMemo(() => {
     return renderFooterSection();

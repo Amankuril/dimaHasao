@@ -14,6 +14,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTaxiTransportTypes } from '../../../../shared/hooks/useTaxiTransportTypes';
 import { normalizeDriverDocumentTemplates } from '../../../driver/utils/documentTemplates';
 import { adminService } from '../../services/adminService';
+import { filterTaxiOptions, useTaxiFeatures } from '../../../../shared/taxiFeatures';
 
 const NAME_REGEX = /^[A-Za-z]+(?:[ .'-][A-Za-z]+)*$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -165,6 +166,7 @@ const initialFormData = {
 };
 
 const CreateDriver = () => {
+  const taxiFeatures = useTaxiFeatures(); // Developer -> Feature flags hides switched-off flows' options
   const navigate = useNavigate();
   const { transportTypes } = useTaxiTransportTypes();
 
@@ -849,7 +851,7 @@ const CreateDriver = () => {
               <div className="mt-5">
                 <label className="mb-3 block text-xs font-medium text-neutral-400">{serviceCategoryField.name}</label>
                 <div className="flex flex-wrap gap-3">
-                  {serviceCategoryChoices.map((item) => {
+                  {filterTaxiOptions(taxiFeatures, serviceCategoryChoices).map((item) => {
                     const selected = formData.service_categories.includes(item.id);
                     return (
                       <button

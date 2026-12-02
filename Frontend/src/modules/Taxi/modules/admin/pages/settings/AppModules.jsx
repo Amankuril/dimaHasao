@@ -21,6 +21,7 @@ import { useImageUpload } from '../../../../shared/hooks/useImageUpload';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from "framer-motion";
 import { useTaxiTransportTypes } from '../../../../shared/hooks/useTaxiTransportTypes';
+import { filterTaxiOptions, useTaxiFeatures } from '../../../../shared/taxiFeatures';
 
 const inputClass = "w-full border border-neutral-200 rounded-lg px-4 py-2.5 text-sm text-neutral-800 bg-white focus:border-[#0a4d2b] focus:ring-1 focus:ring-[#0a4d2b]/30 outline-none transition-colors";
 const labelClass = "block text-xs font-medium text-neutral-500 mb-1.5";
@@ -37,6 +38,7 @@ const StatusToggle = ({ active, onToggle }) => (
 );
 
 const AppModules = ({ mode: propMode }) => {
+  const taxiFeatures = useTaxiFeatures(); // Developer -> Feature flags hides switched-off flows' options
   const navigate = useNavigate();
   const { id } = useParams();
   const location = useLocation();
@@ -299,9 +301,9 @@ const AppModules = ({ mode: propMode }) => {
                         >
                           <option value="">All services</option>
                           <option value="normal">Normal</option>
-                          <option value="outstation">Outstation</option>
-                          <option value="pooling">Pooling</option>
-                          <option value="bus">Bus</option>
+                          {taxiFeatures.outstation ? <option value="outstation">Outstation</option> : null}
+                          {taxiFeatures.pooling ? <option value="pooling">Pooling</option> : null}
+                          {taxiFeatures.bus ? <option value="bus">Bus</option> : null}{taxiFeatures.rental ? <option value="rental">Rental</option> : null}
                         </select>
                       </div>
 
@@ -477,9 +479,9 @@ const AppModules = ({ mode: propMode }) => {
               <select name="service_type" value={formData.service_type} onChange={handleInputChange} className={selectClass}>
                 <option value="">Choose Module Service</option>
                 <option value="normal">Normal</option>
-                <option value="outstation">Outstation</option>
-                <option value="pooling">Pooling</option>
-                <option value="bus">Bus</option>
+                {taxiFeatures.outstation ? <option value="outstation">Outstation</option> : null}
+                {taxiFeatures.pooling ? <option value="pooling">Pooling</option> : null}
+                {taxiFeatures.bus ? <option value="bus">Bus</option> : null}{taxiFeatures.rental ? <option value="rental">Rental</option> : null}
               </select>
             </div>
 

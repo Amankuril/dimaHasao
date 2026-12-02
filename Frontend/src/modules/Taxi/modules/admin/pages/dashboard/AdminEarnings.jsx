@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { adminService } from '../../services/adminService';
+import { filterTaxiOptions, useTaxiFeatures } from '../../../../shared/taxiFeatures';
 
 const RIDER_TYPES = [
   { value: '', label: 'All Rider Types' },
@@ -135,6 +136,7 @@ const DatePickerField = ({ label, value, onChange }) => {
 };
 
 const AdminEarnings = () => {
+  const taxiFeatures = useTaxiFeatures(); // Developer -> Feature flags hides switched-off flows' options
   const [filters, setFilters] = useState(emptyFilters);
   const [pendingFilters, setPendingFilters] = useState(emptyFilters);
   const [limit, setLimit] = useState(10);
@@ -449,7 +451,7 @@ const AdminEarnings = () => {
           <label className="space-y-1 block">
             <span className="block h-4 text-xs leading-4 text-neutral-500">Rider type</span>
             <select value={pendingFilters.riderType} onChange={(e) => updatePendingFilter('riderType', e.target.value)} className="admin-input h-10">
-              {RIDER_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+              {filterTaxiOptions(taxiFeatures, RIDER_TYPES).map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
           </label>
 

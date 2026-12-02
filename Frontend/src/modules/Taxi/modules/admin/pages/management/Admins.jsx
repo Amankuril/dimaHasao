@@ -42,8 +42,10 @@ import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 import { adminService } from '../../services/adminService';
 import { ADMIN_PERMISSION_GROUPS } from '../../constants/adminAccess';
+import { filterTaxiOptions, useTaxiFeatures } from '../../../../shared/taxiFeatures';
 
 const Admins = () => {
+  const taxiFeatures = useTaxiFeatures(); // Developer -> Feature flags hides switched-off flows' options
   const navigate = useNavigate();
   
   // Data State
@@ -1607,7 +1609,7 @@ const Admins = () => {
         >
           <h3 className="text-xs text-neutral-900 mb-3 font-medium">System permission directory</h3>
           <div className="flex flex-wrap gap-1.5">
-            {['Dashboard', 'Users', 'Drivers', 'Bookings', 'Finance', 'Taxi', 'Rental', 'Bus', 'Delivery', 'Support', 'Pricing', 'Promotion', 'Reports', 'Settings', 'Analytics'].map((mod, i) => (
+            {['Dashboard', 'Users', 'Drivers', 'Bookings', 'Finance', 'Taxi', 'Rental', 'Bus', 'Delivery', 'Support', 'Pricing', 'Promotion', 'Reports', 'Settings', 'Analytics'].filter((mod) => filterTaxiOptions(taxiFeatures, [mod]).length > 0).map((mod, i) => (
               <span key={i} className="admin-badge admin-badge-info text-xs py-0.5 px-2 bg-neutral-50 border border-neutral-200 text-neutral-600 rounded">
                 {mod}
               </span>

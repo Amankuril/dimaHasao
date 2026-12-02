@@ -39,6 +39,7 @@ import parcelFallback from '../../../assets/user-app/parcel.png';
 import truckFallback from '../../../assets/user-app/truck.png';
 import busFallback from '../../../assets/user-app/bus.png';
 import fallbackCar from '../../../assets/user-app/fallback-car.png';
+import { filterTaxiItems, isTaxiItemEnabled, useTaxiFeatures } from '../../../shared/taxiFeatures';
 
 const getFallbackIcon = (module = {}) => {
   const name = String(module?.name || '').toLowerCase();
@@ -473,6 +474,7 @@ const ServiceGrid = ({
 }) => {
   const navigate = useNavigate();
   const { settings } = useSettings();
+  const taxiFeatures = useTaxiFeatures();
   const [modules, setModules] = useState([]);
   const [loading, setLoading] = useState(true);
   const [localShowAllModal, localSetShowAllModal] = useState(false);
@@ -651,9 +653,9 @@ const ServiceGrid = ({
 
   const activeModules = React.useMemo(() => {
     return (modules || []).filter(
-      (m) => m.active === 1 || m.active === true || String(m.active) === '1' || String(m.active) === 'true'
+      (m) => (m.active === 1 || m.active === true || String(m.active) === '1' || String(m.active) === 'true') && isTaxiItemEnabled(taxiFeatures, m)
     );
-  }, [modules]);
+  }, [modules, taxiFeatures]);
 
   const parcelModule = activeModules.find(isParcelModule);
   const bikeModule = activeModules.find(isBikeModule);
@@ -767,7 +769,7 @@ const ServiceGrid = ({
             ))}
           </div>
         ) : (() => {
-          const activeItems = (uiSettings?.everything || defaultSettings.everything)
+          const activeItems = filterTaxiItems(taxiFeatures, uiSettings?.everything || defaultSettings.everything)
             .filter(item => item.status === 'active' || item.status === true)
             .sort((a, b) => Number(a.order || 0) - Number(b.order || 0));
 
