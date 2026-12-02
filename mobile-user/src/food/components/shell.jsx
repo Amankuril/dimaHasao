@@ -12,6 +12,7 @@ import { getCachedUnder250PriceLimit, getLandingSettingsPublic } from '../utils/
 import { subscribeBottomNavShow } from '../utils/bottomNavEvents';
 import { useAnimatedValue } from '../../lib/useAnimatedValue';
 import { color, elevation, radii, space, type } from '../../theme';
+import { isFoodItemEnabled, useFoodFeatures } from '../../lib/foodFeatures';
 
 /** Food module brand colours (the pages write them as arbitrary values). */
 export const F = { green: '#0A4D2B', greenDark: '#06381E', accent: '#257D3C', cream: '#FAF6ED' };
@@ -129,6 +130,7 @@ export function FoodBottomNavigation({ state, navigation }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { setOrderType } = useProfile();
+  const foodFeatures = useFoodFeatures();
   const y = useAnimatedValue(0);
   const [, setLimit] = useState(() => getCachedUnder250PriceLimit(250));
 
@@ -178,7 +180,7 @@ export function FoodBottomNavigation({ state, navigation }) {
       style={[styles.navWrap, { bottom: 80 + insets.bottom, opacity: y.interpolate({ inputRange: [0, 60], outputRange: [1, 0], extrapolate: 'clamp' }), transform: [{ translateY: y }] }]}
     >
       <View style={[styles.nav, { width: Math.min(width - 48, 448) }]}>
-        {TABS.filter((tab) => state.routes.some((r) => r.name === tab.route)).map((tab) => {
+        {TABS.filter((tab) => state.routes.some((r) => r.name === tab.route) && isFoodItemEnabled(foodFeatures, { path: tab.to })).map((tab) => {
           const active = activeRoute === tab.route;
           const Icon = tab.icon;
           return (

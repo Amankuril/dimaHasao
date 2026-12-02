@@ -22,6 +22,7 @@ import { toast } from '../../lib/notify';
 import { color, elevation, radii, space, type } from '../../theme';
 import { Button } from '../../components/ds';
 import { F, LocationLoaderOverlay, LocationSelectorProvider, OutOfZoneScreen, useLocationSelector } from './shell';
+import { foodFeatureForPath, useFoodFeatures } from '../../lib/foodFeatures';
 
 /** Port of components/user/LoginRequiredModal.jsx. */
 function LoginRequiredModal({ isOpen, onClose, intent = 'general' }) {
@@ -143,6 +144,15 @@ function FoodShellContent() {
   const shouldBlockOutOfZone =
     hasValidCoordinates && !isPolicyPage && !['profile', 'wallet', 'help', 'address', 'orders'].some((part) => normalizedPath.includes(part));
   const isSearch = pathname.includes('/search');
+
+  // Dining / takeaway switched off in Global admin -> Developer: their screens cannot
+  // be opened, even from an old link or a notification.
+  const foodFeatures = useFoodFeatures();
+  const blockedFoodFeature = foodFeatureForPath(normalizedPath);
+  const isBlockedPath = Boolean(blockedFoodFeature && foodFeatures[blockedFoodFeature] === false);
+  useEffect(() => {
+    if (isBlockedPath) router.replace('/food/user');
+  }, [isBlockedPath]);
 
   // The "Fetching Location..." blocker never outlives a slow lookup.
   useEffect(() => {

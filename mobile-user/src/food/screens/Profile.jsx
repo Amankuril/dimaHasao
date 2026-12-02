@@ -22,6 +22,7 @@ import { formatSavedAddressSubtitle, performUserLogout } from '../../shared/util
 import { navigateTo, useLocation } from '../../lib/webRouter';
 import { localStore } from '../../lib/storage';
 import { color, radii, space, type } from '../../theme';
+import { useFoodFeatures } from '../../lib/foodFeatures';
 
 const AVATAR = require('../../../assets/food/profile_avatar.webp');
 
@@ -60,6 +61,7 @@ function VegOption({ active, title, desc, onPress, showLeaf, leafOn }) {
 }
 
 function ProfileContent() {
+  const foodFeatures = useFoodFeatures();
   const insets = useSafeAreaInsets();
   const { userProfile, vegMode, setVegMode, vegModeOption, setVegModeOption, getDefaultAddress, addresses } = useProfile();
   const { openLocationSelector } = useLocationSelector();
@@ -186,9 +188,11 @@ function ProfileContent() {
           <ListRow icon={Bookmark} title="Your collections" onPress={go('/user/profile/favorites')} />
         </Group>
 
+        {foodFeatures.dining ? (
         <Group title="Dining bookings">
           <ListRow icon={Utensils} title="Your reservations" subtitle="View table booking status" onPress={go('/user/profile/dining-bookings')} />
         </Group>
+        ) : null}
 
         <Group title="Food orders">
           <ListRow icon={Building2} title="Your orders" onPress={() => navigateTo('/user/orders', { state: { from: 'profile', backTo: '/food/user/profile' } })} />

@@ -18,6 +18,7 @@ import { userAPI } from '../../api/food';
 import { PLACES_DATA } from '../../data/dh/tourismData';
 import { MODULE_SECTIONS, PLATFORM_ACCOUNT, VEG_MODE_KEY, VEG_MODE_OPTION_KEY } from '../../data/moduleSections';
 import { filterTaxiItems, useTaxiFeatures } from '../../lib/taxiFeatures';
+import { filterFoodItems, useFoodFeatures } from '../../lib/foodFeatures';
 import { localStore } from '../../lib/storage';
 import { color, elevation, radii, space, type } from '../../theme';
 
@@ -42,6 +43,7 @@ const readVegChoice = () => {
 
 export default function ProfileScreen() {
   const taxiFeatures = useTaxiFeatures();
+  const foodFeatures = useFoodFeatures();
   const insets = useSafeAreaInsets();
   const { user, logout, favorites, bookings, hotelBookings, showToast } = useBooking();
   const { updateUser } = useAuth();
@@ -169,7 +171,7 @@ export default function ProfileScreen() {
             <Text style={styles.hint}>One account, every service</Text>
           </View>
           {MODULE_SECTIONS.map((section) => (
-            <ModuleAccordion key={section.id} section={section} rows={filterTaxiItems(taxiFeatures, section.account)} onNavigate={(path) => router.navigate(path)} renderControl={renderVegControl} />
+            <ModuleAccordion key={section.id} section={section} rows={filterFoodItems(foodFeatures, filterTaxiItems(taxiFeatures, section.account))} onNavigate={(path) => router.navigate(path)} renderControl={renderVegControl} />
           ))}
         </View>
 

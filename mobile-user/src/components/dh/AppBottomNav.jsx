@@ -10,6 +10,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useBooking } from '../../context/BookingContext';
 import { color, elevation, radii, space, type } from '../../theme';
 import { filterTaxiItems, useTaxiFeatures } from '../../lib/taxiFeatures';
+import { filterFoodItems, useFoodFeatures } from '../../lib/foodFeatures';
 
 /*
  * The one consumer bottom nav: port of shared/components/app/AppBottomNav.jsx
@@ -89,6 +90,7 @@ export const NAV_CLEARANCE = 88;
 
 export default function AppBottomNav() {
   const taxiFeatures = useTaxiFeatures();
+  const foodFeatures = useFoodFeatures();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -100,7 +102,7 @@ export default function AppBottomNav() {
   if (!visible) return null;
 
   const inApp = shell === 'app';
-  const extras = shell === 'food' ? FOOD_NAV_EXTRAS : shell === 'taxi' ? filterTaxiItems(taxiFeatures, TAXI_NAV_EXTRAS) : [];
+  const extras = shell === 'food' ? filterFoodItems(foodFeatures, FOOD_NAV_EXTRAS) : shell === 'taxi' ? filterTaxiItems(taxiFeatures, TAXI_NAV_EXTRAS) : [];
   const extrasTitle = shell === 'food' ? 'Food & Dining' : 'Taxi & Auto';
   // Counted every ride ever booked (completed ones too) and called them "active".
   const activeCount =
