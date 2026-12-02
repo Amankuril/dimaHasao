@@ -58,6 +58,7 @@ import {
   isOtpMatch,
   STATUS_PRIORITY,
 } from './order.helpers.js';
+import { assertFeatureEnabled } from "../../../../core/featureFlags/featureFlags.service.js";
 
 // ----- Settings -----
 /**
@@ -111,6 +112,10 @@ export async function createOrderFromPendingIntent(rzOrderId, rzPaymentId, rzSig
 
 // ----- Initiate online payment (Razorpay) -----
 export async function initiateOnlinePayment(userId, dto) {
+  // Takeaway switched off in Global admin -> Developer: no new takeaway orders.
+  if (String(dto?.orderType || "delivery") === "takeaway") {
+    await assertFeatureEnabled("food", "takeaway", "Takeaway is not available right now.");
+  }
   // SECURITY: Razorpay amount must come from server-calculated pricing, never client totals.
   const priced = await calculateOrderPricing(userId, {
     ...dto,
@@ -480,6 +485,7 @@ export async function createOrder(userId, dto) {
 
   const orderType = dto.orderType || "delivery";
   if (orderType === "takeaway") {
+    await assertFeatureEnabled("food", "takeaway", "Takeaway is not available right now.");
     if (restaurant.takeawaySettings?.isEnabled === false) {
       throw new ValidationError("Takeaway is not available for this restaurant");
     }

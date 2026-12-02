@@ -61,6 +61,7 @@ import { sendError } from '../../../../utils/response.js';
 import { getRestaurantFinanceController } from '../controllers/restaurantFinance.controller.js';
 
 import { cacheResponse, invalidateCache, invalidateFoodBrowseCaches } from '../../../../middleware/cache.js';
+import { requireFeature } from '../../../../core/featureFlags/featureFlags.service.js';
 
 const router = express.Router();
 
@@ -128,14 +129,14 @@ router.patch('/availability', authMiddleware, requireApprovedRestaurant, async (
     await invalidateCache('search:*');
     next();
 }, updateRestaurantAcceptingOrdersController);
-router.patch('/dining-settings', authMiddleware, requireApprovedRestaurant, updateCurrentRestaurantDiningSettingsController);
-router.patch('/takeaway-settings', authMiddleware, requireApprovedRestaurant, async (req, res, next) => {
+router.patch('/dining-settings', authMiddleware, requireApprovedRestaurant, requireFeature('food', 'dining'), updateCurrentRestaurantDiningSettingsController);
+router.patch('/takeaway-settings', authMiddleware, requireApprovedRestaurant, requireFeature('food', 'takeaway'), async (req, res, next) => {
     await invalidateCache('restaurants:*');
     await invalidateCache('restaurant_detail:*');
     await invalidateCache('search:*');
     next();
 }, updateCurrentRestaurantTakeawaySettingsController);
-router.post('/dining-settings/request', authMiddleware, requireApprovedRestaurant, createDiningRequestController);
+router.post('/dining-settings/request', authMiddleware, requireApprovedRestaurant, requireFeature('food', 'dining'), createDiningRequestController);
 router.get('/dining-settings/pending', authMiddleware, requireApprovedRestaurant, getPendingDiningRequestController);
 router.get('/outlet-timings', authMiddleware, requireApprovedRestaurant, getCurrentRestaurantOutletTimingsController);
 router.put('/outlet-timings', authMiddleware, requireApprovedRestaurant, async (req, res, next) => {
@@ -285,7 +286,7 @@ router.get('/dining/facilities', async (req, res) => {
     const { DINING_FACILITIES } = await import('../../shared/diningFacilities.js');
     res.json({ success: true, data: { facilities: DINING_FACILITIES } });
 });
-router.patch('/dining/facilities', authMiddleware, requireApprovedRestaurant, async (req, res, next) => {
+router.patch('/dining/facilities', authMiddleware, requireApprovedRestaurant, requireFeature('food', 'dining'), async (req, res, next) => {
     try {
         const { updateRestaurantDiningFacilities } = await import('../services/restaurant.service.js');
         const data = await updateRestaurantDiningFacilities(req.user.userId, req.body?.facilities);

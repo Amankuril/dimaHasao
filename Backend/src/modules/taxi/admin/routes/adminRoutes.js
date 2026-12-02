@@ -162,7 +162,6 @@ import { promotionsRouter } from '../promotions/routes/index.js';
 import { listSafetyAlerts, resolveSafetyAlert } from '../../safety/controllers/safetyController.js';
 
 import { requireTaxiFeature, refuseDisabledTaxiValues } from '../../middlewares/featureFlagMiddleware.js';
-import { getDeveloperFeatureFlags, updateDeveloperFeatureFlags } from '../controllers/developerController.js';
 
 export const adminRouter = Router();
 
@@ -179,8 +178,6 @@ adminRouter.get('/admin/general-settings/:category', getGeneralSettingsCategory)
 adminRouter.use('/admin', authenticate(['admin']));
 
 adminRouter.get('/admin/permissions', getAdminPermissions);
-adminRouter.get('/admin/developer/feature-flags', getDeveloperFeatureFlags);
-adminRouter.put('/admin/developer/feature-flags', updateDeveloperFeatureFlags);
 adminRouter.get('/admin/admin-management/admins', getAdmins);
 adminRouter.post('/admin/admin-management/admins', createAdminAccount);
 adminRouter.patch('/admin/admin-management/admins/:id', updateAdminAccount);

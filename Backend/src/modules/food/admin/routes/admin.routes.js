@@ -12,6 +12,7 @@ import { getAdminPageController, upsertAdminPageController } from '../controller
 import * as systemConfigController from '../controllers/systemConfig.controller.js';
 import { uploadDocuments } from '../../../../middleware/upload.js';
 import * as otherPriceController from '../controllers/otherPrice.controller.js';
+import { requireFeature } from '../../../../core/featureFlags/featureFlags.service.js';
 
 const router = express.Router();
 
@@ -214,6 +215,8 @@ router.patch('/zones/:id', adminController.updateZone);
 router.delete('/zones/:id', adminController.deleteZone);
 
 // ----- Dining -----
+// Hidden and refused while Dining is switched off (Global admin -> Developer).
+router.use('/dining', requireFeature('food', 'dining'));
 router.get('/dining/categories', diningAdminController.getDiningCategories);
 router.post('/dining/categories', diningAdminController.createDiningCategory);
 router.patch('/dining/categories/:id', diningAdminController.updateDiningCategory);

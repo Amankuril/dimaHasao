@@ -1,6 +1,7 @@
 import express from 'express';
 import { authMiddleware, requireAdmin } from '../auth/auth.middleware.js';
 import { legalAdminRouter } from '../legal/legal.routes.js';
+import { developerFeatureFlagsRouter } from '../featureFlags/featureFlags.routes.js';
 import { platformAdminRouter } from '../platform/platform.routes.js';
 import credentialsAdminRouter from '../platform/credentials.routes.js';
 import {
@@ -37,6 +38,8 @@ router.use(authMiddleware, requireAdmin, loadAdmin);
 
 // Privacy, terms and the rest — one copy for every app, edited here.
 router.use('/legal', legalAdminRouter);
+// Developer feature flags (Global admin -> Developer); isDeveloper accounts only.
+router.use('/developer/feature-flags', developerFeatureFlagsRouter);
 // Brand name, logo and contact — one copy for every app.
 router.use('/platform-settings', platformAdminRouter);
 // Maps and Razorpay keys, changeable at runtime with no redeploy or app release.

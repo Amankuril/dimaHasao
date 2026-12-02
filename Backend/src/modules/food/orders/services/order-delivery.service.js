@@ -39,6 +39,7 @@ import {
   isStatusAdvance,
 } from './order.helpers.js';
 import { detectZoneIdForPoint, getActiveZoneById, isPointInZonePolygon } from '../../utils/zoneGeo.js';
+import { isFeatureEnabled } from '../../../../core/featureFlags/featureFlags.service.js';
 
 /** Match dispatch hard cap — never list/accept cross-city absurd distances. */
 const HARD_MAX_OFFER_DISTANCE_KM = 40;
@@ -64,6 +65,9 @@ function isOtpMatch(expectedOtp, enteredOtp) {
 const ACTIVE_TRIP_ORDER_STATUSES = ['preparing', 'ready_for_pickup', 'picked_up'];
 
 export async function getMaxConcurrentOrders() {
+  // Multi-order switched off in Global admin -> Developer: one order per partner,
+  // whatever the (hidden) Multiorder Setting holds.
+  if (!(await isFeatureEnabled('food', 'multiorder'))) return 1;
   const doc = await FoodDeliveryCashLimit.findOne({ isActive: true })
     .sort({ createdAt: -1 })
     .lean();

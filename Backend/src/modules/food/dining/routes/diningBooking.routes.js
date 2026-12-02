@@ -10,11 +10,13 @@ import {
 } from '../controllers/diningBooking.controller.js';
 import { authMiddleware } from '../../../../core/auth/auth.middleware.js';
 import { requireRoles } from '../../../../core/roles/role.middleware.js';
+import { requireFeature } from '../../../../core/featureFlags/featureFlags.service.js';
 
 const router = express.Router();
 
 // User bookings endpoints
-router.post('/', authMiddleware, requireRoles('USER'), createBookingController);
+// Dining switched off (Global admin -> Developer): no new table bookings; existing ones still finish.
+router.post('/', authMiddleware, requireRoles('USER'), requireFeature('food', 'dining'), createBookingController);
 router.get('/', authMiddleware, requireRoles('USER'), getMyBookingsController);
 router.post('/:bookingId/review', authMiddleware, requireRoles('USER'), createBookingReviewController);
 

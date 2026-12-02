@@ -15,6 +15,7 @@ import landingRoutes from '../modules/food/landing/routes/landing.routes.js';
 import { getPublicDiningCategories, getPublicDiningRestaurants } from '../modules/food/dining/controllers/diningPublic.controller.js';
 import uploadRoutes from '../modules/uploads/routes/upload.routes.js';
 import platformAdminRoutes from '../core/admin/admin.routes.js';
+import { getPublicFeatureFlags } from '../core/featureFlags/featureFlags.routes.js';
 import { legalPublicRouter } from '../core/legal/legal.routes.js';
 import { platformPublicRouter } from '../core/platform/platform.routes.js';
 import { consumerSupportRouter } from '../core/support/support.routes.js';
@@ -40,8 +41,12 @@ import { taxiRouter } from '../modules/taxi/routes/index.js';
 import { hotelRouter } from '../modules/hotel/routes/index.js';
 import { toursRouter } from '../modules/tours/routes/index.js';
 import { promotionsRouter as taxiPromotionsRouter } from '../modules/taxi/admin/promotions/routes/index.js';
+import { requireFeature } from '../core/featureFlags/featureFlags.service.js';
 
 const router = express.Router();
+
+// Developer feature flags for every module; every app reads this to hide switched-off flows.
+router.get('/v1/feature-flags', getPublicFeatureFlags);
 
 router.get('/v1/health', (req, res) => {
     res.status(200).json({ status: 'UP', message: 'Server is healthy' });
@@ -72,8 +77,8 @@ router.use('/v1/food/delivery', deliveryRoutes);
 router.use('/v1/food/restaurant', restaurantRoutes);
 router.use('/v1/food', landingRoutes);
 router.use('/v1/food/search', searchRoutes);
-router.get('/v1/food/dining/categories/public', getPublicDiningCategories);
-router.get('/v1/food/dining/restaurants/public', getPublicDiningRestaurants);
+router.get('/v1/food/dining/categories/public', requireFeature('food', 'dining'), getPublicDiningCategories);
+router.get('/v1/food/dining/restaurants/public', requireFeature('food', 'dining'), getPublicDiningRestaurants);
 router.use('/v1/food/dining/bookings', diningBookingRoutes);
 router.use('/v1/uploads', uploadRoutes);
 // Platform-level administrator management (profile, administrators, RBAC meta).

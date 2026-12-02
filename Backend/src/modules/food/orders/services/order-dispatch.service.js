@@ -22,6 +22,7 @@ import {
   detectZoneIdForPoint,
   isPointInZonePolygon,
 } from '../../utils/zoneGeo.js';
+import { isFeatureEnabled } from '../../../../core/featureFlags/featureFlags.service.js';
 
 /** Never offer a job farther than this, even inside a large/misdrawn zone. */
 const HARD_MAX_OFFER_DISTANCE_KM = 40;
@@ -318,10 +319,10 @@ export async function tryAutoAssign(orderId, options = {}) {
       .sort({ createdAt: -1 })
       .select('maxConcurrentOrders')
       .lean();
-    const maxConcurrent = Math.min(
-      5,
-      Math.max(1, Number(limitDoc?.maxConcurrentOrders ?? 1)),
-    );
+    // Multi-order switched off (Global admin -> Developer): one order per partner.
+    const maxConcurrent = (await isFeatureEnabled('food', 'multiorder'))
+      ? Math.min(5, Math.max(1, Number(limitDoc?.maxConcurrentOrders ?? 1)))
+      : 1;
     const nearbyIds = (nearbyPartners || [])
       .map((p) => p.partnerId || p._id)
       .filter(Boolean)
