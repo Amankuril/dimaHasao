@@ -17,7 +17,8 @@ import {
   hashPassword,
   signAccessToken,
 } from "../services/authService.js";
-import { cancelScheduledRideByDriver, emitToDriver } from "../../services/dispatchService.js";
+import { cancelScheduledRideByDriver, emitToDriver, markDriverRejectedFromDispatch, notifyRideAccepted, wasDriverNotifiedForRide } from "../../services/dispatchService.js";
+import { acceptRideAssignment } from "../../services/rideService.js";
 import { notifyLateAvailableDriver } from "../../services/dispatchService.js";
 import { findZoneByPickup } from "../services/locationService.js";
 import { listDriverServiceLocations } from "../services/serviceLocationService.js";
@@ -1154,6 +1155,33 @@ export const getDriverScheduledRides = async (req, res) => {
   });
 };
 
+/*
+ * Accept / reject a ride request over REST, for the incoming-request popup shown while the app
+ * is closed (no live socket yet). Same rules as the socket events: first accept wins, and only
+ * a driver the ride was offered to can reject it.
+ */
+export const acceptRideRequest = async (req, res) => {
+  const rideId = toCleanString(req.params?.rideId);
+  if (!rideId) {
+    throw new ApiError(400, "Ride id is required");
+  }
+  const ride = await acceptRideAssignment({ rideId, driverId: req.auth.sub });
+  await notifyRideAccepted(ride);
+  res.json({ success: true, data: { rideId: String(ride._id), status: ride.status, liveStatus: ride.liveStatus } });
+};
+
+export const rejectRideRequest = async (req, res) => {
+  const rideId = toCleanString(req.params?.rideId);
+  if (!rideId) {
+    throw new ApiError(400, "Ride id is required");
+  }
+  const wasOffered = await wasDriverNotifiedForRide(rideId, req.auth.sub).catch(() => false);
+  if (wasOffered) {
+    await markDriverRejectedFromDispatch(rideId, req.auth.sub).catch(() => null);
+  }
+  res.json({ success: true, data: { rideId, rejected: Boolean(wasOffered) } });
+};
+
 // Any accepted ride the driver has not started yet (and any upcoming scheduled one).
 export const cancelDriverRide = async (req, res) => {
   const rideId = toCleanString(req.params?.rideId);
@@ -1231,6 +1259,12 @@ export const saveDriverFcmToken = async (req, res) => {
     platform: req.body?.platform,
   });
 
+  // A build with the incoming-request popup says so; ride requests to this token then go data-only.
+  if (saved.token && String(req.auth?.role || '').toLowerCase() === 'driver' && 'fcmPopupToken' in (entity.schema?.paths || {})) {
+    if (req.body?.popup === true || req.body?.popup === 'true') entity.fcmPopupToken = saved.token;
+    else if (entity.fcmPopupToken === saved.token) entity.fcmPopupToken = '';
+  }
+
   await entity.save();
 
   // One phone, one account. A test phone signed in as a Bike driver and then
@@ -1242,6 +1276,9 @@ export const saveDriverFcmToken = async (req, res) => {
     await Promise.all([
       entity.constructor.updateMany({ ...others, fcmTokenMobile: saved.token }, { $set: { fcmTokenMobile: '' } }),
       entity.constructor.updateMany({ ...others, fcmTokenWeb: saved.token }, { $set: { fcmTokenWeb: '' } }),
+      ...('fcmPopupToken' in (entity.schema?.paths || {})
+        ? [entity.constructor.updateMany({ ...others, fcmPopupToken: saved.token }, { $set: { fcmPopupToken: '' } })]
+        : []),
     ]).catch((err) => console.warn('[driver push] could not detach token from other accounts:', err?.message || err));
   }
 
@@ -3150,6 +3187,7 @@ export const driverLogout = async (req, res) => {
   const tokenClear = {};
   // Without the phone's token, clear the mobile one: that is the phone signing out.
   if (!token || existingDriver.fcmTokenMobile === token) tokenClear.fcmTokenMobile = "";
+  if (!token || existingDriver.fcmPopupToken === token) tokenClear.fcmPopupToken = "";
   if (token && existingDriver.fcmTokenWeb === token) tokenClear.fcmTokenWeb = "";
 
   if (existingDriver.isOnline && !existingDriver.isOnRide) {

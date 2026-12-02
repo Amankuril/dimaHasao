@@ -25,6 +25,8 @@ import {
   getDriverNotifications,
   cancelDriverScheduledRide,
   cancelDriverRide,
+  acceptRideRequest,
+  rejectRideRequest,
   getDriverScheduledRides,
   saveDriverFcmToken,
   getMyWallet,
@@ -113,6 +115,8 @@ driverRouter.get(
   authenticate(["driver"]),
   asyncHandler(getDriverScheduledRides),
 );
+driverRouter.post("/rides/:rideId/accept", authenticate(["driver"]), asyncHandler(acceptRideRequest));
+driverRouter.post("/rides/:rideId/reject", authenticate(["driver"]), asyncHandler(rejectRideRequest));
 driverRouter.post(
   "/rides/:rideId/cancel",
   authenticate(["driver"]),
