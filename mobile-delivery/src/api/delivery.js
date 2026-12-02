@@ -166,8 +166,10 @@ export const deliveryApi = {
     requireForm(formData, 'FormData is required') || api.patch('/food/delivery/profile/bank-details', formData),
   saveFcmToken: (token, platform = 'android') => {
     if (!token) return Promise.reject(new Error('FCM token is required'));
-    const path = platform === 'mobile' ? '/fcm-tokens/mobile/save' : '/fcm-tokens/save';
-    return api.post(path, { token: String(token), platform });
+    // A phone token goes to /mobile/save, without `platform` (that route refuses it); /save took
+    // only "web" and refused the app's "android", so riders' tokens were never stored.
+    if (platform === 'web') return api.post('/fcm-tokens/save', { token: String(token), platform });
+    return api.post('/fcm-tokens/mobile/save', { token: String(token) });
   },
   removeFcmToken: (token, platform = 'android') => {
     if (!token) return Promise.reject(new Error('FCM token is required'));

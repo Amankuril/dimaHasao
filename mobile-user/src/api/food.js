@@ -46,7 +46,8 @@ export const authAPI = {
   saveLoginFcmToken: (token, platform = 'mobile') => {
     if (!token) return Promise.resolve();
     const path = platform === 'mobile' ? '/fcm-tokens/mobile/save' : '/fcm-tokens/save';
-    return apiClient.post(path, { token: String(token), platform });
+    // /mobile/save refuses a body that carries `platform`.
+    return apiClient.post(path, platform === 'mobile' ? { token: String(token) } : { token: String(token), platform });
   },
 };
 
@@ -285,7 +286,8 @@ export const userAPI = {
     if (!token) return Promise.reject(new Error('FCM token is required'));
     const platform = options?.platform === 'web' ? 'web' : 'mobile';
     const path = platform === 'mobile' ? '/fcm-tokens/mobile/save' : '/fcm-tokens/save';
-    return apiClient.post(path, { token: String(token), platform });
+    // /mobile/save refuses a body that carries `platform`.
+    return apiClient.post(path, platform === 'mobile' ? { token: String(token) } : { token: String(token), platform });
   },
   removeFcmToken: (token, options = {}) => {
     if (!token) return Promise.reject(new Error('FCM token is required'));

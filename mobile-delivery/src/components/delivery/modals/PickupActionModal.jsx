@@ -32,6 +32,7 @@ export function PickupActionModal({ order, status, distanceToTarget, eta, onReac
   const [isUploadingBill, setIsUploadingBill] = useState(false);
   const [billImageUploaded, setBillImageUploaded] = useState(false);
   const [billImageUrl, setBillImageUrl] = useState(null);
+  const [logoBroken, setLogoBroken] = useState(false); // above the early return: hooks must run every render
 
   if (!order) return null;
 
@@ -81,7 +82,6 @@ export function PickupActionModal({ order, status, distanceToTarget, eta, onReac
     order.restaurant?.profileImage ||
     '',
   );
-  const [logoBroken, setLogoBroken] = useState(false);
   const customerName = order.customerName || order.userId?.name || order.user?.name || order.deliveryAddress?.fullName || order.deliveryAddress?.name || 'Customer';
   const customerPhone = order.customerPhone || order.userPhone || order.userId?.phone || order.user?.phone || order.deliveryAddress?.phone || '';
   const customerAddress =
@@ -234,8 +234,16 @@ export function PickupActionModal({ order, status, distanceToTarget, eta, onReac
               </View>
             </View>
             <View style={{ gap: space.sm }}>
-              <Text style={styles.hint}>Swipe once you have the order</Text>
-              <ActionSlider key="action-pickup" label="Slide to Pick Up" successLabel="Picked Up!" disabled={false} onConfirm={() => onPickedUp(billImageUrl)} color="bg-orange-500" />
+              {/* Locked until the bill photo (proof of pickup) is uploaded; it used to slide without one. */}
+              <Text style={styles.hint}>{billImageUploaded && billImageUrl ? 'Swipe once you have the order' : 'Upload the bill photo to unlock pickup'}</Text>
+              <ActionSlider
+                key="action-pickup"
+                label="Slide to Pick Up"
+                successLabel="Picked Up!"
+                disabled={!billImageUploaded || !billImageUrl || isUploadingBill}
+                onConfirm={() => onPickedUp(billImageUrl)}
+                color="bg-orange-500"
+              />
             </View>
           </View>
         )}

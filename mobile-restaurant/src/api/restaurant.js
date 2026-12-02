@@ -264,7 +264,10 @@ export const restaurantAPI = {
   /* push token */
   saveFcmToken: (token, platform = 'mobile') => {
     if (!token) return Promise.reject(new Error('FCM token is required'));
-    return apiClient.post(platform === 'mobile' ? '/fcm-tokens/mobile/save' : '/fcm-tokens/save', { token: String(token), platform });
+    // /mobile/save refuses a body that carries `platform`.
+    return platform === 'mobile'
+      ? apiClient.post('/fcm-tokens/mobile/save', { token: String(token) })
+      : apiClient.post('/fcm-tokens/save', { token: String(token), platform });
   },
   removeFcmToken: (token, platform = 'mobile') => {
     if (!token) return Promise.reject(new Error('FCM token is required'));

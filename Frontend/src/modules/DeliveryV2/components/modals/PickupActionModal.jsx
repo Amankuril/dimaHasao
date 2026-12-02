@@ -369,13 +369,13 @@ export const PickupActionModal = ({
 
               <div>
                 <p className="text-center text-[10px] font-bold uppercase tracking-widest mb-3 text-green-600">
-                  Swipe to pick up
+                  {billImageUploaded && billImageUrl ? 'Swipe to pick up' : 'Upload the bill photo to unlock pickup'}
                 </p>
                 <ActionSlider 
                   key="action-pickup"
                   label="Slide to Pick Up" 
                   successLabel="Picked Up!"
-                  disabled={false}
+                  disabled={!billImageUploaded || !billImageUrl || isUploadingBill}
                   onConfirm={() => onPickedUp(billImageUrl)}
                   color="bg-orange-500"
                 />
