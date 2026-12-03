@@ -4,8 +4,11 @@
  * `navigate(-1)`, `useParams()`, `useSearchParams()` and `useLocation()` with
  * `location.state` (kept in memory by food/utils/routeState.js).
  */
-import { useCallback, useMemo } from 'react';
+import { useCallback, useContext, useMemo, useState } from 'react';
 import { Link, router, useLocalSearchParams, usePathname } from 'expo-router';
+// The screen's own navigation object (undefined outside a screen). Deep import: expo-router vendors react-navigation
+// and does not re-export the context.
+import { NavigationContext } from 'expo-router/build/react-navigation/core';
 
 export { Link };
 import { readRouteState, stashRouteState } from './routeState';
@@ -74,13 +77,24 @@ const flat = (params) => {
 };
 
 export function useLocation() {
+  const navigation = useContext(NavigationContext);
   const pathname = usePathname();
   const params = useLocalSearchParams();
   const key = JSON.stringify(flat(params));
-  return useMemo(() => {
+  const live = useMemo(() => {
     const search = new URLSearchParams(JSON.parse(key)).toString();
     return { pathname, search: search ? `?${search}` : '', hash: '', key: pathname, state: readRouteState(pathname) };
   }, [pathname, key]);
+  // usePathname() follows the FOCUSED route, so a screen left mounted under another one used to read the top
+  // screen's path and route state as its own. Ride screens then saw "no ride id" on every move and redirected
+  // (ride-complete / searching -> taxi home, active trip -> driver home); the redirect could stack the target on top,
+  // leave the stale screen mounted underneath, and fire again on the next move: the app was stuck on one screen.
+  // A screen that is not focused keeps the location it last had while it was.
+  // (State updated during render, React's derived-state pattern; a ref read in render trips the React Compiler.)
+  const focused = !navigation || navigation.isFocused();
+  const [own, setOwn] = useState(live);
+  if (focused && own !== live) setOwn(live);
+  return focused ? live : own;
 }
 
 export function useSearchParams() {

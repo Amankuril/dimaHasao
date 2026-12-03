@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 // where the web code touched the DOM. The logic is the web page's own.
 /* eslint-disable react-hooks/exhaustive-deps, no-unused-vars, no-empty */
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { usePathname } from 'expo-router'
 import { useNavigate, useLocation } from '../../lib/webRouter'
 import { useBaseGoogleMapsLoader } from '../utils/googleMaps'
 import { socketService } from '../api/socket'
@@ -429,8 +430,10 @@ export function useRideTracking() {
   // socket handlers kept firing the end-of-ride redirect: a rider who had moved
   // on to Food or Hotels was dragged back to the feedback page again and again.
   // Redirect only while tracking is the screen the rider is looking at.
-  const pathnameRef = useRef(location.pathname);
-  pathnameRef.current = location.pathname;
+  // The focused route's path: location.pathname is this screen's own path, even while it is covered.
+  const focusedPathname = usePathname();
+  const pathnameRef = useRef(focusedPathname);
+  pathnameRef.current = focusedPathname;
   const isTrackingOnScreen = () => String(pathnameRef.current || '').includes('/ride/tracking');
   const routeChat = `${routePrefix}/ride/chat`;
   const routeSupport = `${routePrefix}/support`;

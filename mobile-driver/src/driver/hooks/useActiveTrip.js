@@ -892,7 +892,10 @@ export function useActiveTrip() {
 
       clearStoredTripPhase(rideId);
       clearStoredTripUiState(rideId);
-      navigate('/taxi/driver/home');
+      clearStoredActiveTripSnapshot();
+      // replace: a trip opened from a notification has no home under it, and a plain navigate pushed home over the
+      // finished trip, leaving its socket handlers alive underneath.
+      navigate('/taxi/driver/home', { replace: true });
   };
 
   const completeRideForUserSync = async (paymentMode = '') => {
