@@ -52,11 +52,12 @@ export const showIncomingOrderPopup = async (data) => {
     channelId: ORDER_CHANNEL_ID,
     title: ['New order', earning].filter(Boolean).join(' · '),
     text: [restaurant, distance].filter(Boolean).join(' · '),
-    details: [
-      `Pickup: ${restaurant}`,
-      data.dropArea ? `Drop: ${data.dropArea}` : '',
-      [distance, pay, data.orderId ? `#${data.orderId}` : ''].filter(Boolean).join(' · '),
-    ].filter(Boolean).join('\n'),
+    // The themed card's fields (modules/incoming-alert layouts).
+    label: 'New delivery order',
+    amount: earning || 'New order',
+    pickup: restaurant,
+    drop: data.dropArea || '',
+    meta: [distance, pay, data.orderId ? `#${data.orderId}` : ''].filter(Boolean).join(' · '),
     timeoutMs,
     acceptLabel: 'Accept',
     rejectLabel: 'Reject',

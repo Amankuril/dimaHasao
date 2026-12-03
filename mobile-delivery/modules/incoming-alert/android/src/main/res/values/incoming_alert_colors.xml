@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Dima Hasao heritage palette (mobile-user theme: primary #0A4D2B, goldBright #E5B33B). -->
+  <color name="incoming_alert_green">#0A4D2B</color>
+  <color name="incoming_alert_green_deep">#06381E</color>
+  <color name="incoming_alert_gold">#E5B33B</color>
+  <color name="incoming_alert_ink_on_gold">#06381E</color>
+  <color name="incoming_alert_text">#FFFFFF</color>
+  <color name="incoming_alert_text_soft">#C9DDD1</color>
+</resources>

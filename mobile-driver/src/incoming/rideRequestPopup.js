@@ -61,7 +61,12 @@ export const showIncomingRidePopup = async (data) => {
     channelId: REQUEST_CHANNEL_ID,
     title: ['New ride request', money(data.fare)].filter(Boolean).join(' · '),
     text: pickup,
-    details: [`Pickup: ${pickup}`, drop ? `Drop: ${drop}` : '', [km, mins, pay].filter(Boolean).join(' · ')].filter(Boolean).join('\n'),
+    // The themed card's fields (modules/incoming-alert layouts).
+    label: 'New ride request',
+    amount: money(data.fare) || 'New ride',
+    pickup,
+    drop,
+    meta: [km, mins, pay].filter(Boolean).join(' · '),
     timeoutMs,
     acceptLabel: 'Accept',
     rejectLabel: 'Reject',

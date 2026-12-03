@@ -8,6 +8,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
+import android.os.SystemClock
+import android.view.View
+import android.widget.RemoteViews
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -21,7 +24,9 @@ import org.json.JSONObject
  * show() posts an incoming-call style notification on an existing ringing channel:
  *  - phone locked: the full-screen intent opens the app over the lock screen;
  *  - phone unlocked: a heads-up card with Accept / Reject that stays until handled;
- *  - the channel's sound loops (FLAG_INSISTENT) until it is answered or times out.
+ *  - the channel's sound loops (FLAG_INSISTENT) until it is answered or times out;
+ *  - the card is drawn from res/layout/incoming_alert_*.xml in the heritage theme, with a countdown that the
+ *    system ticks (a Chronometer counting down), so it keeps running while the app is closed.
  * Accept opens the app with the action attached (JS reads it with getLaunchAction / onAction).
  * Reject never opens the app: IncomingAlertRejectReceiver posts the reject request itself.
  */
@@ -183,7 +188,6 @@ class IncomingAlertModule : Module() {
       val channelId = str(options, "channelId", "default")
       val title = str(options, "title", "New request")
       val text = str(options, "text")
-      val details = str(options, "details", text)
       val timeoutMs = ((options["timeoutMs"] as? Number)?.toLong() ?: 30000L).coerceIn(5000L, 180000L)
       @Suppress("UNCHECKED_CAST")
       val data = (options["data"] as? Map<String, Any?>) ?: emptyMap()
@@ -217,11 +221,49 @@ class IncomingAlertModule : Module() {
       )
 
       val openIntent = launchIntent("open")
+      val acceptIntent = launchIntent("accept")
+      val acceptLabel = str(options, "acceptLabel", "Accept")
+      val rejectLabel = str(options, "rejectLabel", "Reject")
+      val label = str(options, "label", title).uppercase()
+      val amount = str(options, "amount", title)
+      val pickup = str(options, "pickup", text)
+      val drop = str(options, "drop")
+      val meta = str(options, "meta")
+      // The countdown: a Chronometer counting down to the expiry, ticked by the system UI.
+      val expiresAtElapsed = SystemClock.elapsedRealtime() + timeoutMs
+
+      fun card(layout: Int, withButtons: Boolean): RemoteViews {
+        val views = RemoteViews(context.packageName, layout)
+        views.setTextViewText(R.id.incoming_alert_label, label)
+        views.setTextViewText(R.id.incoming_alert_amount, amount)
+        views.setChronometer(R.id.incoming_alert_timer, expiresAtElapsed, null, true)
+        if (Build.VERSION.SDK_INT >= 24) views.setChronometerCountDown(R.id.incoming_alert_timer, true)
+        if (layout != R.layout.incoming_alert_small) views.setTextViewText(R.id.incoming_alert_pickup, pickup)
+        if (layout == R.layout.incoming_alert_big) {
+          views.setTextViewText(R.id.incoming_alert_drop, drop)
+          views.setViewVisibility(R.id.incoming_alert_drop_row, if (drop.isEmpty()) View.GONE else View.VISIBLE)
+          views.setTextViewText(R.id.incoming_alert_meta, meta)
+          views.setViewVisibility(R.id.incoming_alert_meta, if (meta.isEmpty()) View.GONE else View.VISIBLE)
+        }
+        if (withButtons) {
+          views.setTextViewText(R.id.incoming_alert_reject, rejectLabel)
+          views.setTextViewText(R.id.incoming_alert_accept, acceptLabel)
+          views.setOnClickPendingIntent(R.id.incoming_alert_reject, rejectIntent)
+          acceptIntent?.let { views.setOnClickPendingIntent(R.id.incoming_alert_accept, it) }
+        }
+        return views
+      }
+
       val builder = NotificationCompat.Builder(context, channelId)
         .setSmallIcon(smallIcon(context))
+        // Title / text stay for the lock screen, accessibility and launchers that ignore custom views.
         .setContentTitle(title)
         .setContentText(text)
-        .setStyle(NotificationCompat.BigTextStyle().bigText(details))
+        .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+        .setCustomContentView(card(R.layout.incoming_alert_small, false))
+        .setCustomBigContentView(card(R.layout.incoming_alert_big, true))
+        .setCustomHeadsUpContentView(card(R.layout.incoming_alert_headsup, true))
+        .setColor(context.getColor(R.color.incoming_alert_green))
         .setCategory(NotificationCompat.CATEGORY_CALL)
         .setPriority(NotificationCompat.PRIORITY_MAX)
         .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -230,8 +272,7 @@ class IncomingAlertModule : Module() {
         .setOnlyAlertOnce(false)
         .setTimeoutAfter(timeoutMs)
         .setContentIntent(openIntent)
-        .addAction(0, str(options, "rejectLabel", "Reject"), rejectIntent)
-        .addAction(0, str(options, "acceptLabel", "Accept"), launchIntent("accept"))
+        // Accept / Reject are the card's own themed buttons, so no system action row.
 
       if (openIntent != null) builder.setFullScreenIntent(openIntent, true)
 
