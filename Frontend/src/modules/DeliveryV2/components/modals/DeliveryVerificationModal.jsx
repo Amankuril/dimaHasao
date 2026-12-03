@@ -336,7 +336,7 @@ const PaymentModal = ({ order, otpString, onComplete, onClose }) => {
                         : `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(collectQrLink)}`
                     }
                     alt="Razorpay QR"
-                    className={`w-full h-full ${collectQrLink?.startsWith('http') || collectQrLink?.startsWith('data:')
+                    className={`w-full h-full ${collectQrLink?.startsWith('http')
                       ? 'object-cover scale-[1.60] -translate-y-[6%] translate-x-[0.8%] origin-center'
                       : 'object-contain p-2'
                       }`}

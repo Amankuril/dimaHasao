@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import QRCode from 'qrcode';
 import { FoodOrder } from '../models/order.model.js';
 import { FoodTransaction } from '../models/foodTransaction.model.js';
 import {
@@ -117,6 +118,9 @@ export async function createCollectQr(
   const amountPaise = Math.round(amountDue * 100);
 
   let qrData = null;
+  // The payment-link fallback has no QR image, only a web page URL; the apps loaded that page as an <img> and showed
+  // a blank box. Draw the QR here (as the taxi driver QR does) and return it as a data URL; the DB keeps the link.
+  let linkQrImage = null;
   try {
     // Attempt 1: Create real Dynamic UPI QR Code via Razorpay QR Code API
     const rzQr = await createRazorpayQrCode({
@@ -169,6 +173,9 @@ export async function createCollectQr(
       status: link.status || 'created',
       expiresAt: link.expire_by ? new Date(link.expire_by * 1000) : null,
     };
+    if (link.short_url) {
+      linkQrImage = await QRCode.toDataURL(link.short_url, { width: 512, margin: 2, errorCorrectionLevel: 'M' });
+    }
   }
 
   // Write QR collection state into FoodTransaction
@@ -209,7 +216,9 @@ export async function createCollectQr(
 
   return {
     shortUrl: qrData.shortUrl,
-    imageUrl: qrData.imageUrl,
+    imageUrl: linkQrImage || qrData.imageUrl,
+    // 'razorpay': Razorpay's framed UPI QR image (clients crop the frame). 'link': a plain QR of the payment link.
+    qrKind: linkQrImage ? 'link' : 'razorpay',
     qrCodeId: qrData.qrCodeId,
     amount: amountDue,
     expiresAt: qrData.expiresAt,

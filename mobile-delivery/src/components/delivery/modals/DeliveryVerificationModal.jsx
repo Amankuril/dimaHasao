@@ -234,6 +234,9 @@ function PaymentStep({ order, otpString, onComplete, onClose }) {
   const isPaid = paymentStatus === 'paid';
   const qrActive = paymentStatus === 'pending' && !isCashPayment;
   const directImage = collectQrLink?.startsWith('http') || collectQrLink?.startsWith('data:');
+  // Only Razorpay's own QR image (an http URL) has a frame to crop. A data: QR is the server-drawn payment-link QR;
+  // cropping it cut off its edges.
+  const framedImage = Boolean(collectQrLink?.startsWith('http'));
 
   return (
     <>
@@ -308,8 +311,8 @@ function PaymentStep({ order, otpString, onComplete, onClose }) {
                   source={{ uri: directImage ? collectQrLink : `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(collectQrLink || '')}` }}
                   accessibilityLabel="Razorpay QR"
                   // Razorpay's QR image carries a frame; the web crops it with scale(1.6).
-                  style={directImage ? styles.qrCropped : styles.qrPlain}
-                  resizeMode={directImage ? 'cover' : 'contain'}
+                  style={framedImage ? styles.qrCropped : styles.qrPlain}
+                  resizeMode={framedImage ? 'cover' : 'contain'}
                 />
               </View>
               <Button title="Check payment status" icon={RefreshCw} loading={isSyncing} disabled={isSyncing} onPress={handleManualCheck} accessibilityLabel="Check Payment Status" />
