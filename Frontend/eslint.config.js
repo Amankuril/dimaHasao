@@ -28,4 +28,4 @@ export default [
       'no-empty': ['warn', { allowEmptyCatch: true }],
     },
   },
-]
+];
